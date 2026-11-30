@@ -9,7 +9,7 @@ export const CHARGES: Charge[] = [
     truth: 'You went back a second time because the first was easy. Somebody was home.',
     pull: {
       id: 'pull_burglary', rule: 'burglary', title: "When you see something nobody's watching",
-      text: "You already know how you'd do it. If you give in, roll the Eyes. Staff says whose it was. The state's: +2 store and +1 Standing if clean. Another prisoner's: +2 store if clean; if caught, or if a rumor about it is ever pinned to you, -3 Standing (jailhouse thief)."
+      text: "You already know how you'd do it. If you give in, roll the Eyes. Staff says whose it was. The state's: +2 store and +1 Standing if clean. Another incarcerated individual's: +2 store if clean; if caught, or if a rumor about it is ever pinned to you, -3 Standing (jailhouse thief)."
     }
   },
   {

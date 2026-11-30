@@ -10,7 +10,7 @@ export type SlipId = 'ink' | 'phone' | 'efv' | 'money';
 /** What the institution rolls. Any 6 means caught. */
 export interface RollSpec {
   blue?: number; // officers who could see
-  white?: number; // prisoners who could tell (adjusted by Cool)
+  white?: number; // other incarcerated people who could tell (adjusted by Cool)
   gray?: number; // cameras: hidden from the player, like at the table
   discretionary?: boolean; // adds Conspicuity in blue dice
   search?: boolean; // random search: also adds Conspicuity
@@ -490,6 +490,14 @@ export interface Court {
   offer: 'first' | 'better' | 'same' | 'worse' | 'withdrawn';
   /** How many offers you have turned down. Each one makes the next pull likelier. */
   refusals?: number;
+  /** Where the offer on the table sits in the range, 0 the bottom and 1 the top. Each new offer moves from the last. */
+  pos?: number;
+  /** The deal before the last refusal, in months, so the screen can say what changed. */
+  prevMonths?: number;
+  /** Where the last offer sat in the range, for the same reason. */
+  prevPos?: number;
+  /** Where the judge landed in the range at sentencing (1 is the top), when it isn't the agreed number. */
+  judge?: number;
 }
 
 export interface Game {
@@ -642,6 +650,8 @@ export interface DemoCut {
 }
 
 export interface Intake {
+  /** What the judge did at sentencing, in a sentence or two. */
+  sentencing?: string;
   icd: number;
   parts: { label: string; v: number }[];
   custody: Custody;

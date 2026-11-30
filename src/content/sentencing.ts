@@ -208,7 +208,7 @@ export function dealPosition(caseBad: boolean[]): number {
 
 export function sentenceFor(
   chargeId: string, priorPoints: number, path: Path, caseBad: boolean[],
-  o: { talk?: boolean; offer?: Offer; facts?: Fact[] } = {}
+  o: { talk?: boolean; offer?: Offer; facts?: Fact[]; pos?: number; judge?: number } = {}
 ): Sentence {
   const sheet = CASES[chargeId][path];
   const facts = (o.facts ?? []).filter((f) => FACTS[f].charges.includes(chargeId));
@@ -224,11 +224,15 @@ export function sentenceFor(
   if (trial && facts.includes('child')) enhs.push(CHILD);
   const score = priorPoints + sheet.counts + extra.length - 1;
   const r = range(sheet.grid, sheet.level, score);
-  let pos = dealPosition(caseBad);
-  if (o.offer === 'better') pos = Math.max(0, pos - 0.5);
-  if (o.offer === 'worse') pos = 1;
+  // where the agreed number sits in the range: from the case, or wherever the last offer left it
+  let pos = o.pos ?? dealPosition(caseBad);
+  if (o.pos === undefined && o.offer === 'better') pos = Math.max(0, pos - 0.5);
+  if (o.pos === undefined && o.offer === 'worse') pos = 1;
   if (o.talk && CASES[chargeId].info) pos = 0; // what you know buys the bottom of the range
-  const base = path === 'trial' ? r.high : Math.round(r.low + (r.high - r.low) * pos);
+  // where the judge lands in the range: after a trial, the top unless the judge says otherwise; after a deal, the
+  // agreed number unless the judge rejects it
+  const at = o.judge ?? (path === 'trial' ? 1 : pos);
+  const base = Math.round(r.low + (r.high - r.low) * at);
   const enhMonths = enhs.reduce((t, e) => t + e.months, 0);
   const flat = enhs.filter((e) => e.flat).reduce((t, e) => t + e.months, 0);
   const months = base + enhMonths;
@@ -267,6 +271,10 @@ export function timeScale(sen: Sentence): { perTurn: number; boxes: number; turn
 }
 
 export const fmtRange = (r: Range) => (r.days ? `0 to ${r.days} days` : `${r.low}${r.plus ? '+' : ''} to ${r.high} months`);
+
+/** Where in the standard range a number falls, in words. */
+export const posWord = (p: number) =>
+  p <= 0 ? 'the bottom' : p <= 0.3 ? 'the low end' : p < 0.7 ? 'the middle' : p < 1 ? 'the high end' : 'the top';
 
 /** A base of exactly 12 only happens at the bottom of a "12+" cell: a year and a day, the shortest prison term. */
 export const fmtMonths = (m: number) => (m === 12 ? '12 months and a day' : `${Math.round(m)} months`);

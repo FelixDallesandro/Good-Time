@@ -16,7 +16,7 @@
  * up to 18 months at a reentry center and up to the last 9 on electronic home monitoring at an approved address.
  * Track 2, after 3 months, up to 18 months on home monitoring, but not for a violent offense, a sex offense, or a crime
  * against a person. Both need an approved address with a sponsor (who should be an approved visitor) and an SUD
- * evaluation first. DOC may issue a housing voucher for up to six months. You are still an inmate, not on supervision.
+ * evaluation first. DOC may issue a housing voucher for up to six months. You are still serving your sentence in DOC custody, not on supervision.
  */
 
 export interface Custody {

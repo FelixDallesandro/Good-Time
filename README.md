@@ -62,7 +62,7 @@ When a roll's dice change (a new officer, a double shift, your file, your Cool),
 
 Nothing outside a scene sits on a menu. When something in your sentence makes an extra action worth weighing (two rumors about your secret are up, you could pay a debt before it is called, an officer wrote you up on his own say-so), the game stops between scenes and asks, on its own screen, with why now, what it costs, and what you get. Your Line Home and Code moves, and some of the Anyone moves, are moments that find you when their situation comes.
 
-The game teaches as you play. A tracker shows where you are in the month (Count, your scenes, the Eyes, visits and messages) and what the game wants from you right now. The first time something comes up, a short hint explains it; the title screen turns hints off. The **Glossary**, on the title screen and in the top bar, explains the words: inside talk, the institution's terms with their sources, and the game's own mechanics. The **How to play** page is the full rulebook, folded into sections for reference.
+The game teaches as you play. A tracker shows where you are in the month (Count, your scenes, the Eyes, visits and messages) and what the game wants from you right now. The first time something comes up, a short hint explains it; the title screen turns hints off. Specialized words are explained where they appear: terms like *car*, *kite*, *seg* or *custody score* are underlined in the game's text, with the meaning on hover, or inline on a tap. The full **Glossary**, in the top bar during play, lists them all: inside talk, the institution's terms with their sources, and the game's own mechanics. The **How to play** page is the full rulebook, folded into sections for reference.
 
 ### Demo mode
 
@@ -129,5 +129,5 @@ Content is typed TypeScript, not JSON, so the compiler checks every card. Games 
 - **Balance.** The design says keeping your head down should cost more good time than putting in work once, but not every time. `npm run sim` reports where the numbers stand. The levers are in [yard.ts](src/content/yard.ts) and [count.ts](src/content/count.ts).
 - **ICD crime categories A–D** are placeholders until the real table is confirmed.
 - **Graduated Reentry and the reentry center** appear only in the epilogue and are not yet playable.
-- **Solo approximations.** The design has other players for kites, pacts, betrayal and rumors aimed at you. Here, NPC chances stand in for them, and the strike simulates three other prisoners.
+- **Solo approximations.** The design has other players for kites, pacts, betrayal and rumors aimed at you. Here, NPC chances stand in for them, and the strike simulates three other incarcerated people.
 - **Writing review.** The design calls for formerly incarcerated reviewers before the rules lock.

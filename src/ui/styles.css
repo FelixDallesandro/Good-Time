@@ -188,3 +188,8 @@ tr.you td { color: var(--amber); font-weight: 700; }
 /* The way back stays on screen while you read */
 .backbar { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: max(8px, env(safe-area-inset-top)) 0 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .modal .backbar { top: 0; margin: -14px -14px 0; padding: 10px 14px; border-radius: 12px 12px 0 0; }
+
+/* Words explained where they appear: hover for a tooltip, tap to open it in the sentence */
+.term { text-decoration: underline dotted; text-decoration-color: var(--amber); text-underline-offset: 3px; cursor: help; }
+.term:hover, .term.open, .term:focus-visible { color: var(--amber); outline: none; }
+.termdef { display: block; margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid var(--amber); background: var(--panel-2); border-radius: 6px; font-size: 0.85rem; font-weight: normal; color: var(--text); text-align: left; cursor: pointer; }

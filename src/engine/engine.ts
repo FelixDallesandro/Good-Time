@@ -8,7 +8,7 @@ import { CATEGORY_POINTS, ICD_BASE, ICD_DEDUCT, ICD_ODDS, MI3_MONTHS, NEED_DOMAI
 import type { NeedLevel } from '../content/classification';
 import type { Background, Education } from './types';
 import { CHARGE_CATEGORY } from '../content/recidivism';
-import { CASES, FACTS, ROMAN, fmtMonths, fmtRange, insideSentence, sentenceFor, timeScale, type Fact, type Offer, type Path } from '../content/sentencing';
+import { CASES, FACTS, ROMAN, dealPosition, fmtMonths, posWord, fmtRange, insideSentence, sentenceFor, timeScale, type Fact, type Offer, type Path } from '../content/sentencing';
 import { TOPICS, compose, replyContext, type Topic } from './replies';
 import {
   GENERAL_SANCTIONS, NO_WEIGHTS, PETTY, PHONE_LOSS, SEG_CODES, SERIOUS_SANCTIONS, TRAFFICKING_GCT, violation
@@ -357,7 +357,7 @@ export function draftPick(
     : undefined;
 
   s.char = {
-    name: pick.name.trim() || 'Inmate',
+    name: pick.name.trim() || 'Incarcerated individual',
     chargeId: ch.id, backgroundId: bg.id, outsideId: out.id,
     codeMoveId: pickN(s, CODE_MOVES, 1)[0].id,
     stats, failings,
@@ -1106,7 +1106,7 @@ function giveIn(s: Game, def: PullDef) {
   switch (def.rule) {
     case 'burglary': {
       const state = d(s, 6) <= 3;
-      L(s, state ? "Staff says it was the state's." : "Staff says it was another prisoner's.");
+      L(s, state ? "Staff says it was the state's." : "Staff says it belonged to another incarcerated individual.");
       addBreak(s, t, { blue: 1, white: 2, ser: '555' }, state
         ? { onClean: { commissary: 2, standing: 1 } }
         : { onClean: { commissary: 2, flag: 'thief' }, onCaught: { standing: -3, log: 'Jailhouse thief.' } });
@@ -1399,10 +1399,11 @@ export function classify(g: Game): Game {
   s.lines = [];
   const bg = background(s.char!.backgroundId);
   const sheet = CASES[s.char!.chargeId][s.court!.path];
+  const sentencing = sentence(s);
   const c = s.court!;
   decide(s, 'Court',
     `${courtStory(c)}${c.talked ? ', and testified' : ''}`,
-    `${fmtMonths(c.months)}${c.path === 'trial' ? ', the top of the range on everything charged' : ''}.`);
+    `${fmtMonths(c.months)}, ${posWord(c.judge ?? (c.path === 'trial' ? 1 : c.talked ? 0 : c.pos ?? 0.5))} of the range.`);
 
   // family and community support (I.C.4): the county jail already cost you some of them
   const held = !!bg.case[1]?.bad;
@@ -1421,7 +1422,7 @@ export function classify(g: Game): Game {
 
   // the Initial Custody Designation (II.C)
   const parts: { label: string; v: number }[] = [
-    { label: 'Starting value (game: the policy does not publish one)', v: ICD_BASE },
+    { label: 'Starting value', v: ICD_BASE }, // a game number until the designer supplies one: DOC 310.150 doesn't publish it
     { label: `Crime category ${sheet.cat}: ${sheet.offense.toLowerCase()} (provisional)`, v: CATEGORY_POINTS[sheet.cat] }
   ];
   let violence = 0;
@@ -1442,7 +1443,7 @@ export function classify(g: Game): Game {
     priorDoc: !!bg.priorDoc, habit: has(s, 'habit')
   }).level;
 
-  s.intake = { icd, parts, custody, facilityId, mi3, risk, lost, kept, needs: {} };
+  s.intake = { sentencing, icd, parts, custody, facilityId, mi3, risk, lost, kept, needs: {} };
   s.intake.needs = assessNeeds(s);
   s.phase = 'reception';
   return s;
@@ -1584,13 +1585,15 @@ export function setCourt(s: Game, path: Path, talk = false, offer: Offer = s.cou
   const bg = background(s.char.backgroundId);
   talk = path === 'deal' && talk && !!CASES[s.char.chargeId]?.info;
   const facts = caseFacts(s);
-  const sen = sentenceFor(s.char.chargeId, bg.score, path, bg.case.map((c) => c.bad), { talk, offer, facts });
+  const pos = s.court?.pos ?? offerPos(bg.case.map((c) => c.bad), offer);
+  const judge = s.court?.judge;
+  const sen = sentenceFor(s.char.chargeId, bg.score, path, bg.case.map((c) => c.bad), { talk, offer, facts, pos, judge });
   const t = timeScale(sen);
   s.court = {
     path, offense: sen.sheet.offense, rcw: sen.sheet.rcw, level: sen.sheet.level, grid: sen.sheet.grid,
     counts: sen.sheet.counts + sen.extra.length, score: sen.score, range: sen.range, base: sen.base, enhs: sen.enhs, facts,
     enhMonths: sen.enhMonths, months: sen.months, earnedMax: sen.earnedMax, strike: sen.sheet.strike, talked: talk, offer,
-    refusals: s.court?.refusals ?? 0
+    refusals: s.court?.refusals ?? 0, pos, prevMonths: s.court?.prevMonths, prevPos: s.court?.prevPos, judge
   };
   s.perTurn = t.perTurn;
   s.sentence = t.turns;
@@ -1618,6 +1621,49 @@ function courtStory(c: NonNullable<Game['court']>): string {
   return n ? `${turned}, then took the deal` : 'Took the deal';
 }
 
+/**
+ * After a trial, the judge picks a number in the standard range (game odds). Most give the top for making the court do
+ * its job. Some look at the person in front of them and land lower; once in a while, at the bottom. Nobody is found
+ * not guilty: that was settled before the game began.
+ */
+export const JUDGE_ODDS = [
+  { pos: 1, p: 0.65, says: 'The judge gives you the top of the range. You made the court do its job, and the judge says so on the record.' },
+  { pos: 0.75, p: 0.2, says: 'The judge sentences you high in the range, short of the top. "The court has considered the defendant\'s history."' },
+  { pos: 0.5, p: 0.1, says: 'The judge sentences you to the middle of the range. The prosecutor asked for the top, and does not look happy.' },
+  { pos: 0, p: 0.05, says: 'The judge gives you the bottom of the range. It happens. Not often, and not to most people, but it happens.' }
+];
+
+/**
+ * After a deal, the judge almost always imposes the agreed number. The judge isn't bound by it (RCW 9.94A.431), and
+ * part of taking a plea is taking that risk: rarely, the judge goes above the agreement. Never below. Game odds; the
+ * designer's estimate is 1 to 5 percent. It stays inside the standard range: going past the range takes an exceptional
+ * sentence, which this game doesn't play.
+ */
+export const JUDGE_ABOVE = 0.03;
+
+/** Sentencing: the judge's number, set for good. */
+function sentence(s: Game): string {
+  const c = s.court!;
+  if (c.path === 'deal') {
+    const agreed = c.talked ? 0 : c.pos ?? 0.5;
+    const months = c.months;
+    if (agreed < 1 && next(s) < JUDGE_ABOVE) {
+      s.court!.judge = Math.min(1, agreed + Math.max(0.25, (1 - agreed) / 2));
+      setCourt(s, 'deal', c.talked, c.offer);
+      if (s.court!.months > months)
+        return `You plead guilty. The judge isn't bound by the agreement, and doesn't follow it: the recommendation was ${fmtMonths(months)}, and the judge sentences you to ${fmtMonths(s.court!.months)}, ${posWord(s.court!.judge!)} of the standard range. Your plea stands.`;
+      delete s.court!.judge; // the range left no room above: the agreement holds
+      setCourt(s, 'deal', c.talked, c.offer);
+    }
+    return `You plead guilty. The judge follows the agreement: ${fmtMonths(s.court!.months)}, ${posWord(agreed)} of the standard range.`;
+  }
+  let r = next(s);
+  const j = JUDGE_ODDS.find((x) => (r -= x.p) < 0) ?? JUDGE_ODDS[0];
+  s.court!.judge = j.pos;
+  setCourt(s, 'trial', false, c.offer);
+  return `Convicted at trial on everything charged. ${j.says} ${fmtMonths(s.court!.months)}.`;
+}
+
 /** Choose at intake, before the sentence begins. Talking is only on the table where there is someone to tell on. */
 export function chooseCourt(g: Game, path: Path, talk = false): Game {
   if (g.phase !== 'sheet' || !g.char || !CASES[g.char.chargeId]) return g;
@@ -1639,18 +1685,51 @@ export const WITHDRAW_ODDS = [0.15, 0.35, 0.6, 0.85];
 export const withdrawChance = (court: { refusals?: number } | null | undefined) =>
   WITHDRAW_ODDS[Math.min(court?.refusals ?? 0, WITHDRAW_ODDS.length - 1)];
 
-/** Turn down the offer on the table. You can keep doing it until the prosecutor stops making them. */
+/** How far a better or worse offer moves the agreed number through the range (game numbers). */
+export const OFFER_STEP = { better: 0.5, worse: 0.5 };
+
+/** Where the first offer sits in the range: from the case lines (a public defender, a jail cell). */
+function offerPos(caseBad: boolean[], offer: Offer): number {
+  const p = dealPosition(caseBad);
+  return offer === 'better' ? Math.max(0, p - OFFER_STEP.better) : offer === 'worse' ? 1 : p;
+}
+
+/** The deal on the table right now, in months. */
+function dealMonths(s: Game): number {
+  const bg = background(s.char!.backgroundId);
+  return sentenceFor(s.char!.chargeId, bg.score, 'deal', bg.case.map((c) => c.bad), { offer: s.court!.offer, facts: caseFacts(s), pos: s.court!.pos }).months;
+}
+
+/**
+ * Turn down the offer on the table. You can keep doing it until the prosecutor stops making them. A better offer
+ * moves down from the last one, a worse one up from it, and at the bottom (or the top) of the range there is nowhere
+ * further to go: that offer comes back the same.
+ */
 export function refuseOffer(g: Game): Game {
   if (g.phase !== 'sheet' || !g.char || !g.court || g.court.offer === 'withdrawn') return g;
   const s = clone(g);
+  const before = dealMonths(s);
+  const was = s.court!.pos ?? dealPosition(background(s.char!.backgroundId).case.map((c) => c.bad));
   const pull = withdrawChance(g.court);
   const o = OFFER_ODDS;
   const rest = o.better + o.same + o.worse;
   const r = next(s);
   const u = (r - pull) / (1 - pull); // where the roll falls among the offers that stay on the table
-  const offer: Offer = r < pull ? 'withdrawn' : u < o.better / rest ? 'better' : u < (o.better + o.same) / rest ? 'same' : 'worse';
+  let offer: Offer = r < pull ? 'withdrawn' : u < o.better / rest ? 'better' : u < (o.better + o.same) / rest ? 'same' : 'worse';
+  const pos = offer === 'better' ? Math.max(0, was - OFFER_STEP.better) : offer === 'worse' ? Math.min(1, was + OFFER_STEP.worse) : was;
+  s.court!.prevPos = was;
+  s.court!.pos = pos;
+  s.court!.prevMonths = before;
   if (offer === 'withdrawn') setCourt(s, 'trial', false, offer);
-  else setCourt(s, 'deal', g.court.talked, offer);
+  else {
+    setCourt(s, 'deal', g.court.talked, offer);
+    // an offer only counts as better or worse if the number on the page moved
+    const now = dealMonths(s);
+    if ((offer === 'better' && now >= before) || (offer === 'worse' && now <= before)) {
+      offer = 'same';
+      s.court!.offer = 'same';
+    }
+  }
   s.court!.refusals = (g.court.refusals ?? 0) + 1;
   return s;
 }

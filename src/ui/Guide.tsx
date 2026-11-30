@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { cardChoices, onSheet } from '../engine/engine';
 import { pendingOpenings } from '../engine/openings';
 import type { Game } from '../engine/types';
+import { T } from './Terms';
 
 /**
  * Teaching as you play. Two parts:
@@ -82,7 +83,7 @@ export function StepTracker({ g }: { g: Game }) {
           <li key={x} className={i === step ? 'now' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>{x}</li>
         ))}
       </ol>
-      <p className="small">{now}</p>
+      <p className="small"><T>{now}</T></p>
     </div>
   );
 }
@@ -109,7 +110,7 @@ const HINTS: Hint[] = [
   { id: 'pull', title: 'The Pull', when: (g) => !!card(g)?.pullId,
     text: 'Your charge came with a habit, and it comes back around. You never choose it: you roll. On a low roll you give in, and that may break a rule. Walk past it three times and you tear it up for good.' },
   { id: 'dice', title: 'Counting the Eyes', when: (g) => choices(g).some((c) => c.roll && !c.auto),
-    text: 'An option that breaks a rule shows its dice: blue for officers, white for other prisoners who might talk, red for each rumor about you. At the end of the month staff roll them, and any 6 means caught. Cameras are dice you can\'t see. A die ringed with + was added this month; a struck one was taken off, and the chip beside it says why.' },
+    text: 'An option that breaks a rule shows its dice: blue for officers, white for other incarcerated people who might talk, red for each rumor about you. At the end of the month staff roll them, and any 6 means caught. Cameras are dice you can\'t see. A die ringed with + was added this month; a struck one was taken off, and the chip beside it says why.' },
   { id: 'standing', title: 'Standing and the code', when: (g) => g.phase === 'card' && g.cur?.source === 'yard',
     text: 'Standing (the dots at the top, 0 to 5) is how the yard sees you. Backing down costs it; standing up usually breaks a rule. Almost every choice trades the institution\'s rules against the yard\'s. There is rarely a free option.' },
   { id: 'test', title: 'Test cards', when: (g) => card(g)?.tag === 'test',
@@ -157,7 +158,7 @@ export function HintBox({ g, on }: { g: Game; on: boolean }) {
   };
   return (
     <div className="hint" role="note">
-      <b>{h.title}.</b> {h.text}
+      <b>{h.title}.</b> <T>{h.text}</T>
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
         <button className="small" onClick={() => done()}>Got it</button>
         <button className="small ghost" onClick={() => done(true)}>No more hints</button>

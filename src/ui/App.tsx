@@ -12,10 +12,11 @@ import { TOPICS, correspondents, topicsFor } from '../engine/replies';
 import { endDemo } from '../engine/autoplay';
 import { violation } from '../content/violations';
 import { SOURCES, WA_ALL, WA_BY_CUSTODY, WA_PRIOR, estimate, rateFor } from '../content/recidivism';
-import { CASES, FACTS, ROMAN, fmtMonths, fmtRange, sentenceFor } from '../content/sentencing';
+import { CASES, FACTS, ROMAN, fmtMonths, fmtRange, posWord, sentenceFor } from '../content/sentencing';
 import { CONDITIONS, GRE, communityCustody } from '../content/reentry';
 import { POLICY, RESEARCH } from '../content/research';
 import { HintBox, StepTracker, hintsOn, setHintsOn } from './Guide';
+import { T } from './Terms';
 import { passOpenings, pendingOpenings, takeOpening } from '../engine/openings';
 import { GLOSSARY, type Gloss, type GlossKind } from '../content/glossary';
 import { CONTACTS, CONTACTS_HOMELESS, GED_MONTHS, NEED_DOMAINS, PEN_PAL, REASSESS_MONTHS, WA_ONE_APPEAL_DAYS } from '../content/classification';
@@ -191,7 +192,6 @@ function Title(p: { canContinue: boolean; onNew: () => void; onContinue: () => v
       <button className="primary" onClick={p.onNew}>New sentence</button>
       {p.canContinue && <button onClick={p.onContinue}>Continue</button>}
       <button className="ghost" onClick={p.onRules}>How to play</button>
-      <button className="ghost" onClick={p.onWords}>Glossary</button>
       <button className="ghost small" onClick={p.onHints} aria-pressed={p.hints}>
         Hints while you play: {p.hints ? 'on' : 'off'}
       </button>
@@ -248,11 +248,11 @@ function Rules(p: { onBack: () => void }) {
       </details>
       <details>
         <summary>The court</summary>
-        <p>Your sentence comes from Washington's sentencing grid: the seriousness of the charge against your offender score. The prosecutor charged high so the deal would sound good. You have three choices:</p>
+        <p>Your sentence comes from Washington's sentencing grid: the seriousness of the charge against your offender score gives a standard range. Nobody sets the number until sentencing. The prosecutor charged high so the deal would sound good. You have three choices:</p>
         <ul>
-          <li><b>Take the deal:</b> a reduced charge at an agreed number.</li>
+          <li><b>Take the deal:</b> a reduced charge. The prosecutor recommends a spot in the standard range. The judge almost always follows the agreement, but isn't bound by it (RCW 9.94A.431): rarely, the judge goes higher, and the plea stands.</li>
           <li><b>Turn down the offer:</b> the next one might be better, the same, or worse. You can keep turning them down, but each refusal makes it likelier the prosecutor pulls the offer and you go to trial.</li>
-          <li><b>Go to trial:</b> the top of the range on everything charged.</li>
+          <li><b>Go to trial:</b> everything charged, and you will be convicted. The judge sets the number at sentencing: usually the top of the range, sometimes lower, rarely the bottom.</li>
         </ul>
         <p>What happened at the arrest can add time: running from the police, a gun, a child in the car. Trial carries all of it. If there was a codefendant or a ring, you can agree to testify for the bottom of the range, and even after a pulled offer, testifying buys a deal back. It goes in the transcripts, and it can come out on the yard later.</p>
       </details>
@@ -299,7 +299,7 @@ function Rules(p: { onBack: () => void }) {
       </details>
       <details>
         <summary>The Eyes</summary>
-        <p>When you break a rule, count the dice on you: blue for officers, white for prisoners, red for every rumor pinned to you. You see those before you act. You don't see the gray dice, the cameras, and Close custody always has one more of them.</p>
+        <p>When you break a rule, count the dice on you: blue for officers, white for other incarcerated people, red for every rumor pinned to you. You see those before you act. You don't see the gray dice, the cameras, and Close custody always has one more of them.</p>
         <p>At the end of the month, staff roll behind a screen and tell you only "clean" or "caught." Any 6 means you're caught. One 6 is usually written as a <b>general</b> infraction, two or more as a <b>serious</b> one, and some acts are always serious.</p>
         <p>Some write-ups need no roll at all. A kite to the bubble can name what you did, and an officer can write you up because they decided to.</p>
       </details>
@@ -613,7 +613,7 @@ export function GameView(p: { g: Game; act: Act; countTime: () => void; canRewin
     return (
       <>
         <h2>The court</h2>
-        <p className="dim">Your public card is what the yard will know. Your private card is yours alone.</p>
+        <p className="dim">Your public card is what the yard will know. Your private card is what only you know, and what you'll spend your sentence keeping quiet.</p>
         <Court g={g} act={act} />
         <CharacterCards g={g} />
         <button className="primary" onClick={() => act(classify)}>
@@ -676,7 +676,7 @@ function Lines({ lines }: { lines: string[] }) {
   return (
     <div>
       {lines.map((l, i) => (
-        <div key={i} className={`line ${/CAUGHT/.test(l) ? 'caught' : /: clean\./.test(l) ? 'clean' : ''}`}>{l}</div>
+        <div key={i} className={`line ${/CAUGHT/.test(l) ? 'caught' : /: clean\./.test(l) ? 'clean' : ''}`}><T>{l}</T></div>
       ))}
     </div>
   );
@@ -694,9 +694,9 @@ function CardView({ g, act }: { g: Game; act: Act }) {
       </div>
       <h2>{card.title}</h2>
       {card.officer && cur.source === 'count' && (
-        <div className="officer">On shift: <b>{g.mo.officer.name}</b> ({g.mo.officer.mood}). {g.mo.officer.blurb}</div>
+        <div className="officer">On shift: <b>{g.mo.officer.name}</b> ({g.mo.officer.mood}). <T>{g.mo.officer.blurb}</T></div>
       )}
-      <p className="card-text">{card.text}</p>
+      <p className="card-text"><T>{card.text}</T></p>
       {cur.source === 'count' && g.mo.notes.length > 0 && (
         <div className="notes">
           <div className="small dim">Since last month</div>
@@ -710,7 +710,7 @@ function CardView({ g, act }: { g: Game; act: Act }) {
             {ch.id === 'ok' ? 'Continue' : (
               <>
                 <b>{ch.label}</b>
-                {ch.text && <span className="dim small">{ch.text}</span>}
+                {ch.text && <span className="dim small"><T>{ch.text}</T></span>}
                 <PreviewLine g={g} ch={ch} />
                 {why ? <span className="why">{why}</span> : grooveCost(g, ch) && <span className="why">{grooveCost(g, ch)}</span>}
               </>
@@ -791,8 +791,8 @@ function Hub({ g, act }: { g: Game; act: Act }) {
       {g.lines.length > 0 && <div className="panel"><Lines lines={g.lines} /></div>}
       <div className="panel">
         <h2>{done ? 'End of the month' : 'The tier'}</h2>
-        <p className="dim">
-          {g.mo.blank
+        <p className="dim"><T>{
+          g.mo.blank
             ? 'The month passes. Count, chow, count. Nothing happens that you will remember.'
             : g.mo.seg
             ? 'Administrative segregation. The month passes in a cell off the unit. Staff will still roll the Eyes on anything already written down.'
@@ -800,8 +800,8 @@ function Hub({ g, act }: { g: Game; act: Act }) {
             ? 'Your scenes are done. Staff will roll the Eyes on anything that got written down.'
             : g.mo.lockdown
               ? 'Lockdown. One scene, in your cell.'
-              : `Standing ${g.standing}: ${g.standing === 0 ? 'you are a target. Two scenes this month.' : `${g.mo.scenesLeft} scene left this month.`}`}
-        </p>
+              : `Standing ${g.standing}: ${g.standing === 0 ? 'you are a target. Two scenes this month.' : `${g.mo.scenesLeft} scene left this month.`}`
+        }</T></p>
         {!done && <button className="primary" onClick={() => act(playScene)}>Play the next scene</button>}
         {done && <button className="primary" onClick={() => act(rollEyes)}>Roll the Eyes</button>}
       </div>
@@ -830,9 +830,9 @@ function Openings({ g, act }: { g: Game; act: Act }) {
         {ops.map((o) => (
           <div key={o.id} className="opening">
             <h3>{o.title}</h3>
-            <p><b>Why now.</b> {o.why}</p>
-            <p><b>What it costs.</b> {o.cost}</p>
-            <p><b>What you get.</b> {o.gain}</p>
+            <p><b>Why now.</b> <T>{o.why}</T></p>
+            <p><b>What it costs.</b> <T>{o.cost}</T></p>
+            <p><b>What you get.</b> <T>{o.gain}</T></p>
             {o.oneWay && sure !== o.id ? (
               <button className="choice" onClick={() => setSure(o.id)}><b>{o.verb}</b><span className="dim small">This is a one-way door. You'll be asked once more.</span></button>
             ) : (
@@ -1007,14 +1007,17 @@ function Draft(p: { g: Game; act: Act; onQuit: () => void }) {
       <h2>Draft a life</h2>
       <p className="dim">Keep a charge and a background. Everything else is dealt or rolled: who is still waiting outside, your stats, your failings. Nobody chooses the life they start with, or which prison it ends up in.</p>
       <h3>Your name</h3>
-      <p className="dim small">Your own name, on your private card. The yard and the paperwork may not keep using it.</p>
+      <p className="dim small">
+        You'll have two cards. Your <b>public card</b> is what everyone inside can see. Your <b>private card</b> is what only you know: your real name, what
+        really happened, and a secret. Your name goes on the private card. The yard and the paperwork may not keep using it.
+      </p>
       <input value={name} placeholder="Your name" aria-label="Your name" onChange={(e) => setName(e.target.value)} maxLength={24} />
       <h3>Charge</h3>
       {d.charges.map((id) => {
         const ch = charge(id);
         return (
           <button key={id} className={`choice ${c === id ? 'sel' : ''}`} onClick={() => setC(id)}>
-            <b>{ch.name}</b><span className="dim small">{ch.claim}</span>
+            <b>{ch.name}</b><span className="dim small"><T>{ch.claim}</T></span>
             <span className="small">Pull: {ch.pull.title}</span>
           </button>
         );
@@ -1025,7 +1028,7 @@ function Draft(p: { g: Game; act: Act; onQuit: () => void }) {
         const bg = background(id);
         return (
           <button key={id} className={`choice ${b === id ? 'sel' : ''}`} onClick={() => setB(id)}>
-            <b>{bg.front}</b>
+            <b><T>{bg.front}</T></b>
             <span className="small">Offender score from priors: {bg.score}{bg.priorDoc ? ' · Been down before: arrives with a DOC number' : ''}</span>
           </button>
         );
@@ -1044,7 +1047,7 @@ function CharacterCards({ g }: { g: Game }) {
   const chg = charge(ch.chargeId);
   const bg = background(ch.backgroundId);
   const out = outside(ch.outsideId);
-  const [priv, setPriv] = useState(false);
+  const flipAt = ch.failings.includes('something_to_hide') ? 2 : 3;
   const facts = conspFacts(g.facilityId, ch.chargeId, ch.backgroundId);
   const fac = facility(g.facilityId);
   const publicFailings = ch.failings.map(failing).filter((f) => f.card === 'public');
@@ -1054,11 +1057,12 @@ function CharacterCards({ g }: { g: Game }) {
     <>
       <div className="panel">
         <h3>Public card</h3>
+        <p className="small dim">What everyone inside can see or find out about you: how you look, what you're in for, how you carry yourself.</p>
         <h2>{displayName(g)}</h2>
-        <p>{bg.front}</p>
+        <p><T>{bg.front}</T></p>
         <p className="small"><b>Schooling.</b> {EDUCATION[ch.education] ?? EDUCATION.none}{ch.education === 'none' ? `. GED class: ${Math.min(GED_MONTHS, Number(g.flags.gedMonths ?? 0))} of ${GED_MONTHS} months. No job inside until you pass.` : '.'}</p>
-        <p><b>{chg.name}.</b> {ch.claim}</p>
-        <p className="small dim">At {g.phase === 'draft' || g.phase === 'sheet' || g.phase === 'reception' ? 'county jail, then reception' : fac.name} · Sentence {g.court ? fmtMonths(g.court.months) : `${g.sentence} months`} · Standing {g.standing} · Support {g.support}</p>
+        <p><b>{chg.name}.</b> <T>{ch.claim}</T></p>
+        <p className="small dim">At {g.phase === 'draft' || g.phase === 'sheet' || g.phase === 'reception' ? 'county jail, then reception' : fac.name} · Sentence {g.phase === 'draft' || g.phase === 'sheet' ? 'not yet set' : g.court ? fmtMonths(g.court.months) : `${g.sentence} months`} · Standing {g.standing} · Support {g.support}</p>
         {publicFailings.map((f) => <p key={f.id} className="small"><b>{f.name}.</b> {f.text}</p>)}
         <div className="grid4">
           {STATS.map((k) => (
@@ -1079,19 +1083,21 @@ function CharacterCards({ g }: { g: Game }) {
       </div>
       <div className="panel">
         <h3>Private card</h3>
-        {!priv && <button onClick={() => setPriv(true)}>Show (only you should look)</button>}
-        {priv && (
-          <>
+        <p className="small dim">
+          What only you know: who you really are, what really happened, and the secret you're carrying. Nobody inside sees this card. They can only
+          guess at it. Each rumor about your secret gets pinned to you on the tier board, and if {flipAt === 2 ? 'two' : 'three'} of them pile up, the card turns
+          face up for everyone and you lose 2 Standing. Keeping it hidden is part of every choice you make.
+        </p>
+        {g.privateFlipped && <p className="small"><b>It has already turned face up. Everyone knows.</b></p>}
+        <>
             <p><b>Your name.</b> {ch.name}. DOC {ch.docNumber}{bg.priorDoc ? ', the same number as last time' : ''}.</p>
             <p><b>What actually happened.</b> {chg.truth}</p>
             <p><b>Who you left outside.</b> {out.who}. {out.secret}</p>
-            <p className="small dim">Secret's tag: {ch.privateTag}. Three {ch.privateTag} rumors turn this card face up, and you lose 2 Standing.{g.privateFlipped ? ' It already has.' : ''}</p>
+            <p className="small dim">Your secret is about <b>{ch.privateTag}</b>. Rumors tagged {ch.privateTag} are the ones that count toward turning this card over.</p>
             {privateFailings.map((f) => <p key={f.id} className="small"><b>{f.name}.</b> {f.text}</p>)}
             {ch.knownOfficer && <p className="small"><b>Known to staff:</b> {ch.knownOfficer}.</p>}
-            {g.phase !== 'sheet' && <p className="small dim">Your cellie: {cellieOf(g).front}</p>}
-            <button className="small ghost" onClick={() => setPriv(false)}>Hide</button>
-          </>
-        )}
+            {g.phase !== 'sheet' && <p className="small dim"><T>{`Your cellie: ${cellieOf(g).front}`}</T></p>}
+        </>
       </div>
     </>
   );
@@ -1195,8 +1201,8 @@ function Epilogue({ g, onAgain, onQuit }: { g: Game; onAgain: () => void; onQuit
             <div className="small dim" style={{ marginBottom: 6 }}>What the yard knew</div>
             <div className="publiccard">
               <h2>{ch.name} <span className="dim small">DOC {ch.docNumber}</span></h2>
-              <p>{bg.front}</p>
-              <p><b>{chg.name}.</b> {ch.claim}</p>
+              <p><T>{bg.front}</T></p>
+              <p><b>{chg.name}.</b> <T>{ch.claim}</T></p>
               {ch.failings.map(failing).filter((f) => f.card === 'public').map((f) => <p key={f.id} className="small">{f.name}.</p>)}
             </div>
           </div>
@@ -1502,7 +1508,7 @@ function Release({ g, act }: { g: Game; act: Act }) {
   return (
     <div className="panel">
       <h2>{card.title}</h2>
-      <p className="card-text">{card.text}</p>
+      <p className="card-text"><T>{card.text}</T></p>
       {card.choices.map((c) => (
         <button key={c.id} className={card.choices.length === 1 ? 'primary' : 'choice'} onClick={() => act((s) => advanceRelease(s, c.id))}>
           {card.choices.length === 1 ? c.label : <b>{c.label}</b>}
@@ -1555,6 +1561,13 @@ function Odds({ g }: { g: Game }) {
 /* ---------------------------------------------------------------- */
 
 /** Intake: the charge sheet against the deal. The overcharge is the point. */
+/** A sentence as a range, with any enhancement time added on: no number is set until the judge sets it. */
+function rangeWith(sen: { range: { low: number; high: number; plus: boolean; days?: number }; enhMonths: number }): string {
+  const r = sen.range;
+  if (r.days) return `0 to ${r.days} days${sen.enhMonths ? `, plus ${sen.enhMonths} months` : ''}`;
+  return `${r.low + sen.enhMonths}${r.plus ? '+' : ''} to ${r.high + sen.enhMonths} months`;
+}
+
 function Court({ g, act }: { g: Game; act: Act }) {
   const ch = g.char!;
   const c = CASES[ch.chargeId];
@@ -1564,12 +1577,12 @@ function Court({ g, act }: { g: Game; act: Act }) {
   const cur = g.court;
   const offer = cur.offer;
   const facts = caseFacts(g);
-  const deal = sentenceFor(ch.chargeId, bg.score, 'deal', bad, { offer, facts });
-  const talk = sentenceFor(ch.chargeId, bg.score, 'deal', bad, { offer, talk: true, facts });
+  const deal = sentenceFor(ch.chargeId, bg.score, 'deal', bad, { offer, facts, pos: cur.pos });
+  const talk = sentenceFor(ch.chargeId, bg.score, 'deal', bad, { offer, talk: true, facts, pos: cur.pos });
   const trial = sentenceFor(ch.chargeId, bg.score, 'trial', bad, { facts });
   const row = (label: string, sen: typeof deal, sel: boolean, onPick: (x: Game) => Game, note: string) => (
     <button className={`choice ${sel ? 'sel' : ''}`} onClick={() => act(onPick)}>
-      <b>{label}: {fmtMonths(sen.months)}</b>
+      <b>{label}: {rangeWith(sen)}</b>
       <span className="small">
         {sen.sheet.offense}{sen.sheet.counts > 1 ? `, ${sen.sheet.counts} counts` : ''} (RCW {sen.sheet.rcw}), level {ROMAN[sen.sheet.level]}
         {sen.extra.map((x) => `, and ${x.offense} (RCW ${x.rcw})`).join('')}
@@ -1577,16 +1590,20 @@ function Court({ g, act }: { g: Game; act: Act }) {
         {sen.enhs.map((e) => `, plus ${e.label.startsWith('endangerment') ? '12 months and a day' : `${e.months} months`} for the ${e.label}${e.flat ? ', flat time' : ''}`).join('')}.
         {sen.sheet.strike ? ' A strike.' : ''}
       </span>
-      <span className="small dim">{note} Earned release: up to {sen.earnedMax} months off.</span>
+      <span className="small dim"><T>{note}</T> Earned release: up to a third off{sen.enhs.some((e) => e.flat) ? ', but never the flat time on the enhancement' : ''}.</span>
     </button>
   );
+  const was = posWord(cur.prevPos ?? 0.5);
+  const now = posWord(cur.pos ?? 0.5);
   const n = cur.refusals ?? 0;
   const turned = n === 1 ? 'You turned down an offer.' : `You have turned down ${n} offers.`;
   const OFFER_NOTE = {
     first: '',
-    better: `${turned} The prosecutor came back lower than the first offer: they did not want to try it either.`,
-    same: `${turned} It's the same as the first offer, and they're not budging.`,
-    worse: `${turned} The prosecutor took it personally. This offer is worse than the first.`,
+    better: `${turned} The prosecutor came back lower: they'll now recommend ${now} of the range, down from ${was}. They did not want to try it either.`,
+    same: deal.range.low === deal.base
+      ? `${turned} The recommendation stays at the bottom of the range. There is nowhere lower to go.`
+      : `${turned} The recommendation stays at ${now} of the range, and they're not budging.`,
+    worse: `${turned} The prosecutor took it personally: they'll now recommend ${now} of the range, up from ${was}.`,
     withdrawn: c.info
       ? `${turned} The prosecutor pulled it. There is no offer now. Unless you give them something, the case goes to trial.`
       : `${turned} The prosecutor pulled it. There is no offer now, and there will not be another: the case goes to trial.`
@@ -1602,15 +1619,15 @@ function Court({ g, act }: { g: Game; act: Act }) {
         The prosecutor charged high so the offer would sound good. Your offender score counts your priors and every other count on the sheet. Nobody here
         decides whether you did it; that was settled before you got this far. What's left is how long.
       </p>
-      {facts.map((f) => <p key={f} className="small">{FACTS[f].text}</p>)}
-      {offer !== 'first' && <p className="small">{OFFER_NOTE[offer]}</p>}
-      {!noDeal && row('Take the deal', deal, cur.path === 'deal' && !cur.talked, (x) => chooseCourt(x, 'deal'), 'A reduced charge at an agreed number.')}
+      {facts.map((f) => <p key={f} className="small"><T>{FACTS[f].text}</T></p>)}
+      {offer !== 'first' && <p className="small"><T>{OFFER_NOTE[offer]}</T></p>}
+      {!noDeal && row('Take the deal', deal, cur.path === 'deal' && !cur.talked, (x) => chooseCourt(x, 'deal'), `A reduced charge. The prosecutor will recommend ${posWord(cur.pos ?? 0.5)} of the range. The judge almost always follows the agreement, but isn't bound by it: rarely, a judge goes higher.`)}
       {canTalk && row(
         noDeal ? 'Testify, and get a deal back' : 'Take the deal and testify', talk, cur.path === 'deal' && cur.talked, (x) => chooseCourt(x, 'deal', true),
-        `${c.infoText} Agree to testify and give them a name, and the agreed number drops to the bottom of the range. It goes in the transcripts, and it can come out on the yard.`
+        `${c.infoText} Agree to testify and give them a name, and the recommendation drops to the bottom of the range. It goes in the transcripts, and it can come out on the yard.`
       )}
       {!noDeal && c.info && !canTalk && <p className="small dim">{c.infoText} Your lawyer already got you the bottom of the range. Telling would buy you nothing.</p>}
-      {row('Go to trial', trial, cur.path === 'trial', (x) => chooseCourt(x, 'trial'), 'Everything charged, and the judge gives the top of the range for making the court do its job.')}
+      {row('Go to trial', trial, cur.path === 'trial', (x) => chooseCourt(x, 'trial'), "Everything charged, and you will be convicted. The judge picks the number at sentencing: most give the top of the range for making the court do its job. A few land lower. Once in a while, one gives the bottom.")}
       {!noDeal && (
         <button className="ghost" onClick={() => act(refuseOffer)}>
           Turn down this offer and wait for another
@@ -1643,6 +1660,12 @@ function Reception({ g, act }: { g: Game; act: Act }) {
           Washington Corrections Center, Shelton. You are Close custody until you are classified. Medical, dental, mental health, a substance use
           assessment, an interview. You answer the questions. You are not given a copy of them.
         </p>
+        {r.sentencing && (
+          <>
+            <h3>Sentencing</h3>
+            <p><T>{r.sentencing}</T></p>
+          </>
+        )}
         <h3>Family and community support</h3>
         {r.lost.length > 0 && <p className="small">The county jail already cost you {r.lost.join(', and ')}.</p>}
         <p className="small">{r.kept.length ? `Still there: ${r.kept.join(', ')}.` : 'The counselor writes "none" on the line, and moves to the next question.'}</p>
@@ -1653,7 +1676,7 @@ function Reception({ g, act }: { g: Game; act: Act }) {
         {r.parts.map((x) => <div key={x.label} className="small">{x.v > 0 && x.label.startsWith('Starting') ? x.v : sign(x.v)} {x.label}</div>)}
         <p className="small dim">DOC 310.150: Close 0 to 34, Medium 35 to 47, Minimum 48 and up. You can appeal the custody level within 72 hours. The facility can't be appealed.</p>
         <p>
-          <b>{cap(r.custody)} custody{r.mi3 ? ' (MI3)' : ''}: {f.name}.</b> {f.front}
+          <b>{cap(r.custody)} custody{r.mi3 ? ' (MI3)' : ''}: {f.name}.</b> <T>{f.front}</T>
           {r.mi3 ? ' More than six years to your earned release date, so minimum custody is served at a Level 3 facility.' : ''}
         </p>
       </div>

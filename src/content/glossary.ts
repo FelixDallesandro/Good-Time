@@ -44,7 +44,7 @@ export const GLOSSARY: Gloss[] = [
   y('Shank', 'A homemade knife.'),
   y('Fish', 'Someone new to prison. "Fresh fish."'),
   y('Old head', 'A man who has done a long time and is respected for it.'),
-  y('Jailhouse lawyer', 'A prisoner who helps others with appeals and legal paperwork, often for a price.'),
+  y('Jailhouse lawyer', 'Someone inside who helps others with appeals and legal paperwork, often for a price.'),
   y('Rat', 'Someone who informs to staff. A rat jacket, or snitch jacket, is the label, and it sticks whether or not it is true.', ['snitch', 'rat jacket', 'snitch jacket']),
   y('Paperwork', "Your court documents. A car may demand to see a new man's paperwork, to check what he's in for and whether he cooperated."),
   y('J&S', 'Judgment and Sentence: the court document that lists your convictions and your sentence. Cellies ask to see it.', ['judgment and sentence']),
@@ -56,6 +56,7 @@ export const GLOSSARY: Gloss[] = [
 
   /* ---------------- DOC and the law ---------------- */
   d('DOC', 'The Washington State Department of Corrections.'),
+  d('Incarcerated individual', 'What DOC calls the people it holds. DOC stopped calling them "offenders" or "inmates"; the game follows DOC and says incarcerated individual, or just people inside.', undefined, ['inmate', 'offender', 'prisoner']),
   d('DOC number', 'The number you are given at your first admission. Come back, and you keep it. Older numbers show how long ago someone first came in.'),
   d('Reception', "Your first weeks in prison. Men are received at Washington Corrections Center and held at Close custody while they're screened, assessed, and classified. Nobody picks their prison.", 'DOC 310.150'),
   d('Classification', 'The process that sets your custody level, and with it which facility you live in. It starts at reception and is reviewed throughout your sentence.', 'DOC 310.150, DOC 300.380'),
@@ -88,7 +89,7 @@ export const GLOSSARY: Gloss[] = [
   d('Tablet', 'The tablet issued to you inside: messages, music, and store. Messages are screened before they go through; anything flagged waits in review.', undefined, ['kiosk', 'eMessage', 'message']),
   d('Legal mail', 'Mail from a court or a lawyer. It is opened in front of you rather than read in the mailroom.'),
   d('Plea deal', 'An agreement to plead guilty, often to a lesser charge, for a set sentence. Most cases end this way. Turning down an offer can bring a better one, the same one, a worse one, or none.', undefined, ['deal', 'offer', 'trial']),
-  d('Offender score', "Points from your prior convictions. On Washington's sentencing grid, the offender score and the crime's seriousness level set the standard range.", 'RCW 9.94A.525', ['priors', 'sentencing grid', 'standard range']),
+  d('Offender score', "Points from your prior convictions. On Washington's sentencing grid, the offender score and the crime's seriousness level set the standard range. It is the sentencing statute's name for the number, and the game keeps it because that is what a court calls it; DOC no longer calls people offenders.", 'RCW 9.94A.525', ['priors', 'sentencing grid', 'standard range']),
   d('Washington ONE', 'The risk and needs assessment DOC gives at reception. It sets a risk level from Lower to High Violent Property Drug and rates eight needs. It does not change your custody. After release, the risk level sets how often you report.', 'DOC 320.400', ['risk level', 'needs', 'criminogenic needs']),
   d('Community custody', "Supervision after release, by a community corrections officer, for a length set by the offense. Most property convictions carry none.", 'RCW 9.94A.701', ['CCO', 'community corrections officer', 'supervision']),
   d('Graduated reentry', 'A program that lets some people serve the last months of a sentence at a reentry center or at home on an ankle monitor. The game describes it but does not play it.', undefined, ['GRE', 'reentry center', 'ankle monitor']),
@@ -96,9 +97,9 @@ export const GLOSSARY: Gloss[] = [
   d('Persistent prison misbehavior', 'A felony for someone who keeps committing serious infractions after their good time is gone. The same act can bring discipline inside and a new charge outside.', 'RCW 9.94.070'),
 
   /* ---------------- the game's own words ---------------- */
-  g('The Eyes', 'Whatever might see you break a rule. When you break one, the game counts the dice: blue for officers, white for other prisoners, red for every rumor pinned to you, and gray for cameras you can\'t count. At the end of the month, staff roll them all. Any 6 and you\'re caught.', ['dice', 'blue dice', 'white dice', 'gray dice', 'red dice']),
+  g('The Eyes', 'Whatever might see you break a rule. When you break one, the game counts the dice: blue for officers, white for other incarcerated people, red for every rumor pinned to you, and gray for cameras you can\'t count. At the end of the month, staff roll them all. Any 6 and you\'re caught.', ['dice', 'blue dice', 'white dice', 'gray dice', 'red dice']),
   g('Blue dice', 'Officers. Some officers, some months, and some files add blue dice; a few take them off. When that happens, the dice are drawn with a ring and a +, or struck through, and the reason is named.'),
-  g('White dice', 'Other prisoners who might talk. Cool takes white dice off; some cards add them.'),
+  g('White dice', 'Other incarcerated people who might talk. Cool takes white dice off; some cards add them.'),
   g('Standing', 'How the yard sees you, 0 to 5. Keeping the code raises it; backing down or telling lowers it. At 3 and up, Test cards pass you by. At 0 you are a target.'),
   g('Support', 'The people outside who still have you, 0 to 3. Each one is a real person in the game, with their own messages and visits.'),
   g('Conspicuity', "How the facility looks at you, from your charge, your background, and whether you've been validated. It adds blue dice to searches and to the rules an officer can choose to enforce. It is how the game shows officer discretion."),

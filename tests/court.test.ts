@@ -130,7 +130,8 @@ describe('turning down offers', () => {
   it('comes back better, the same, worse, or pulled, and can be done again until it is pulled', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 60; seed++) {
-      const g = draftPick(newGame('harlan', seed), { chargeId: 'burglary', backgroundId: 'b3', outsideId: 'mother', name: 'T' });
+      // b5: a public defender, but home on bail: the first offer sits mid-range, so it can move either way
+      const g = draftPick(newGame('harlan', seed), { chargeId: 'burglary', backgroundId: 'b5', outsideId: 'mother', name: 'T' });
       const r = refuseOffer(g);
       seen.add(r.court!.offer);
       expect(r.court!.refusals).toBe(1);
@@ -148,6 +149,35 @@ describe('turning down offers', () => {
       }
     }
     expect([...seen].sort()).toEqual(['better', 'same', 'withdrawn', 'worse']);
+  });
+  it('says lower only when the number on the screen went down, and higher only when it went up', () => {
+    for (const bg of ['b3', 'b5', 'b9']) {
+      for (let seed = 1; seed <= 80; seed++) {
+        let g = draftPick(newGame('harlan', seed), { chargeId: 'burglary', backgroundId: bg, outsideId: 'mother', name: 'T' });
+        for (let k = 0; k < 6 && g.court!.offer !== 'withdrawn'; k++) {
+          const before = g.court!.months;
+          g = refuseOffer(g);
+          const c = g.court!;
+          if (c.offer === 'withdrawn') break;
+          expect(c.prevMonths).toBe(before);
+          if (c.offer === 'better') expect(c.months).toBeLessThan(before);
+          if (c.offer === 'worse') expect(c.months).toBeGreaterThan(before);
+          if (c.offer === 'same') expect(c.months).toBe(before);
+        }
+      }
+    }
+  });
+  it('lets better offers build on each other down to the bottom of the range', () => {
+    let g = draftPick(newGame('harlan', 1), { chargeId: 'burglary', backgroundId: 'b3', outsideId: 'mother', name: 'T' });
+    const top = g.court!.months;
+    g.court!.refusals = 0;
+    // force two better offers in a row
+    const better = (x: typeof g) => { for (let seed = 1; seed < 400; seed++) { const y = refuseOffer({ ...x, rng: seed }); if (y.court!.offer === 'better') return y; } throw new Error('no better offer'); };
+    const once = better(g);
+    const twice = better({ ...once, court: { ...once.court!, refusals: 0 } });
+    expect(once.court!.months).toBeLessThan(top);
+    expect(twice.court!.months).toBeLessThan(once.court!.months);
+    expect(twice.court!.base).toBe(twice.court!.range.low);
   });
   it('pulls the offer more often the more you turn it down', () => {
     expect(WITHDRAW_ODDS.every((p, i) => i === 0 || p > WITHDRAW_ODDS[i - 1])).toBe(true);
