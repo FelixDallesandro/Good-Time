@@ -3,7 +3,7 @@ export type Custody = 'minimum' | 'medium' | 'close';
 export type YardTag = 'test' | 'politics' | 'life' | 'special';
 export type RumorTag = 'charge' | 'cooperation' | 'debt' | 'family' | 'weak';
 export type Phase = 'draft' | 'sheet' | 'reception' | 'card' | 'result' | 'hub' | 'eyes' | 'mail' | 'release' | 'over';
-export type Ending = 'released' | 'died' | 'medical' | 'pc';
+export type Ending = 'released' | 'died' | 'medical' | 'pc' | 'escaped';
 /** Something said in a message from outside that tells staff more than it should. */
 export type SlipId = 'ink' | 'phone' | 'efv' | 'money';
 

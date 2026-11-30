@@ -241,19 +241,28 @@ export function sentenceFor(
 
 const ASSAULT_1: Sheet = { offense: 'Assault in the first degree', rcw: '9A.36.011', grid: 'felony', level: 12, counts: 1, cat: 'A', strike: true };
 const ASSAULT_2: Sheet = { offense: 'Assault in the second degree', rcw: '9A.36.021', grid: 'felony', level: 4, counts: 1, cat: 'B', strike: true };
+/**
+ * Walking off a camp while serving a felony sentence: escape in the first degree, RCW 9A.76.110, a class B felony,
+ * seriousness level IV (RCW 9.94A.515). For an escape, every adult prior conviction counts one point (RCW 9.94A.525),
+ * and the new term starts only when every earlier one has ended (RCW 9.94A.589(2)(a)). The ICD category is game.
+ */
+export const ESCAPE_1: Sheet = { offense: 'Escape in the first degree', rcw: '9A.76.110', grid: 'felony', level: 4, counts: 1, cat: 'B', strike: false };
 
 /**
  * The new case if an assault finding is referred to the prosecutor. With a weapon, they file assault 1 and the deal
  * comes down to assault 2 (game, the same overcharge as the case that brought you in); without, assault 2 either way.
  */
-export const insideCase = (weapon: boolean): { trial: Sheet; deal: Sheet } =>
-  weapon ? { trial: ASSAULT_1, deal: ASSAULT_2 } : { trial: ASSAULT_2, deal: ASSAULT_2 };
+export const insideCase = (weapon: boolean, escape = false): { trial: Sheet; deal: Sheet } =>
+  escape ? { trial: ESCAPE_1, deal: ESCAPE_1 } : weapon ? { trial: ASSAULT_1, deal: ASSAULT_2 } : { trial: ASSAULT_2, deal: ASSAULT_2 };
 
 /** Sentence on the new case. Every count on the current judgment is now a prior conviction (simplified score). */
-export function insideSentence(priorPoints: number, path: Path, caseBad: boolean[], weapon: boolean): { sheet: Sheet; range: Range; months: number; score: number } {
-  const sheet = insideCase(weapon)[path];
+export function insideSentence(
+  priorPoints: number, path: Path, caseBad: boolean[], weapon: boolean, o: { escape?: boolean; judge?: number } = {}
+): { sheet: Sheet; range: Range; months: number; score: number } {
+  const sheet = insideCase(weapon, o.escape)[path];
   const r = range(sheet.grid, sheet.level, priorPoints);
-  const months = path === 'trial' ? r.high : Math.round(r.low + (r.high - r.low) * dealPosition(caseBad));
+  const at = path === 'trial' ? o.judge ?? 1 : dealPosition(caseBad);
+  const months = Math.round(r.low + (r.high - r.low) * at);
   return { sheet, range: r, months, score: priorPoints };
 }
 

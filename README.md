@@ -46,7 +46,7 @@ The game deals with violence, racism, drug use, debt and coercion, and it says s
    - **General** (WAC 137-28-220): these cost privileges, never good time. Four of them in ninety days becomes a serious (657).
    - **Serious**: these go to a hearing, where you plead or contest and can appeal. Sanctions follow DOC 460.050.
 
-   Custody points move you between levels at each review (DOC 300.380). Segregation (DOC 320.200) and new charges for assaults are possible.
+   Custody points move you between levels at each review (DOC 300.380). Minimum with more than six years left is MI3, served at Harlan alongside medium custody. Segregation (DOC 320.200) and new charges for assaults are possible. At a camp you can walk off: rarely you stay gone and the game ends; usually you are caught, charged with escape in the first degree (RCW 9A.76.110), written up for a 550, and barred from camp, outside work and extended family visits.
 6. **The yard.** Standing, rumors, debts and leverage. Habits form: fight, tell, go to your car, or back down. Routine grows, and your name gives way to your DOC number.
 7. **Outside.** Visits need a visitor application, and they end in a strip search. Extended family visits follow DOC 590.100. Messages are read by staff, and some are held or rejected under DOC 450.100. You can also take a pen pal listing.
 8. **Release and epilogue.** The gate, the first night and the first week. Then you see the following:
@@ -88,7 +88,7 @@ TypeScript and React. There are no image assets. Node 20 or later.
 ```
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 152 tests: rules, decks, court, intake, routine, replies, UI render
+npm test           # 166 tests: rules, decks, court, intake, routine, replies, UI render
 npm run build      # type-check, then build the static site into dist/
 npm run sim        # balance simulation, 3,000 sentences per strategy per facility
 npx tsx scripts/discipline-sim.ts   # how discipline, visits and EFVs play out over whole sentences

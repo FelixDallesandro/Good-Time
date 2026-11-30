@@ -41,6 +41,10 @@ export const hasPriors = (s: Game) => !!(s.char && background(s.char.backgroundI
 export const statMod = (s: Game, k: Stat) => s.char!.stats[k].mod;
 export const consp = (s: Game) => clamp(s.char!.conspBase + s.consBonus, -2, 2);
 export const releaseMonth = (s: Game) => s.sentence - s.boxes;
+/** At a camp: minimum custody housed at a minimum facility. MI3 is minimum custody behind Harlan's fence, and lives as Harlan does. */
+export const atCamp = (s: Game) => facility(s.facilityId).custody === 'minimum';
+/** Real months until release, for the MI3 line. */
+const monthsLeft = (s: Game) => Math.max(0, releaseMonth(s) - s.m) * (s.perTurn || 1);
 export const cellieOf = (s: Game) => cellie(s.cellieId);
 
 export type Act = 'intake' | 'yard' | 'long' | 'short';
@@ -387,7 +391,7 @@ export function draftPick(
   // decks: the 40-card Yard deck (no echoes, no specials), minus Politics at minimum custody
   s.yardDeck = shuffle(
     s,
-    [...YARD.values()].filter((c) => !c.echo && c.tag !== 'special' && !(s.custody === 'minimum' && c.tag === 'politics')).map((c) => c.id)
+    [...YARD.values()].filter((c) => !c.echo && c.tag !== 'special' && !(atCamp(s) && c.tag === 'politics')).map((c) => c.id)
   );
   // Support makes you a target: one Leverage card for Support 2, two for Support 3
   if (s.support >= 2) for (let i = 0; i < s.support - 1; i++) shuffleIn(s, 'leverage');
@@ -654,7 +658,7 @@ function enterHub(s: Game) {
 }
 
 function unwanted(s: Game, c: Card): boolean {
-  if (s.custody === 'minimum' && c.tag === 'politics') return true;
+  if (atCamp(s) && c.tag === 'politics') return true;
   if (c.id === 'put_in_work' && s.proven) return true;
   // an EFV is on the line only for someone who actually has one on the schedule
   if (c.id === 'the_visit' && !(s.efv.status === 'approved' && s.efv.next - s.m <= 1)) return true;
@@ -1385,7 +1389,7 @@ function place(s: Game, facilityId: string, custody: Game['custody']) {
   s.standing = f.startStanding;
   s.crsBase = facility(FACILITY_FOR[custody]).crs;
   if (s.char) s.char.conspBase = conspFacts(f.id, s.char.chargeId, s.char.backgroundId).total;
-  if (custody === 'minimum') s.yardDeck = s.yardDeck.filter((id) => YARD.get(id)?.tag !== 'politics');
+  if (f.custody === 'minimum') s.yardDeck = s.yardDeck.filter((id) => YARD.get(id)?.tag !== 'politics'); // the camp, not MI3
   if (custody === 'close' && !s.strings.some((x) => x.to === 'your car')) s.strings.push({ type: 'debt', to: 'your car' });
 }
 
@@ -1541,6 +1545,20 @@ export function newCaseCard(s: Game): Card {
   const bad = background(s.char!.backgroundId).case.map((c) => c.bad);
   const pts = insidePoints(s);
   const weapon = !!s.flags.newCaseWeapon;
+  if (s.flags.newCaseEscape) {
+    const deal = insideSentence(pts, 'deal', bad, false, { escape: true });
+    const trial = insideSentence(pts, 'trial', bad, false, { escape: true });
+    return {
+      id: 'new_case', kind: 'prompt', title: 'New Charges',
+      text: `Legal mail. The county has charged you with escape in the first degree (RCW 9A.76.110): you walked away while serving a felony sentence. ` +
+        `A class B felony, level ${ROMAN[trial.sheet.level]}. For an escape, every adult prior conviction counts a point (RCW 9.94A.525): offender score ${pts}, ` +
+        `standard range ${fmtRange(trial.range)}. Whatever you get starts the day this sentence ends (RCW 9.94A.589(2)(a)). You see the lawyer for twenty minutes on a video screen.`,
+      choices: [
+        { id: 'deal', label: `Take the deal: ${fmtMonths(deal.months)}`, text: 'An agreed number. You were gone; there is nothing to argue about. You sign.', effect: { newCase: 'deal' } },
+        { id: 'trial', label: `Go to trial: ${fmtRange(trial.range)}`, text: 'You will be convicted. The judge picks the number: usually the top.', effect: { newCase: 'trial' } }
+      ]
+    };
+  }
   const deal = insideSentence(pts, 'deal', bad, weapon);
   const trial = insideSentence(pts, 'trial', bad, weapon);
   return {
@@ -1561,7 +1579,12 @@ export function newCaseCard(s: Game): Card {
 }
 
 function newCaseStep(s: Game, path: 'deal' | 'trial') {
-  const sen = insideSentence(insidePoints(s), path, background(s.char!.backgroundId).case.map((c) => c.bad), !!s.flags.newCaseWeapon);
+  let judge: number | undefined;
+  if (path === 'trial') {
+    let r = next(s);
+    judge = (JUDGE_ODDS.find((x) => (r -= x.p) < 0) ?? JUDGE_ODDS[0]).pos;
+  }
+  const sen = insideSentence(insidePoints(s), path, background(s.char!.backgroundId).case.map((c) => c.bad), !!s.flags.newCaseWeapon, { escape: !!s.flags.newCaseEscape, judge });
   s.flags.newMonths = sen.months;
   s.flags.newCaseLevel = sen.sheet.level;
   if (path === 'trial') s.flags.newTrial = true;
@@ -1634,10 +1657,10 @@ export const JUDGE_ODDS = [
 ];
 
 /**
- * After a deal, the judge almost always imposes the agreed number. The judge isn't bound by it (RCW 9.94A.431), and
- * part of taking a plea is taking that risk: rarely, the judge goes above the agreement. Never below. Game odds; the
- * designer's estimate is 1 to 5 percent. It stays inside the standard range: going past the range takes an exceptional
- * sentence, which this game doesn't play.
+ * The deal is the deal: a set sentence. The judge almost always accepts it, but isn't bound by it (RCW 9.94A.431), and
+ * part of taking a plea is taking that risk: rarely, the judge rejects the agreed number and sentences anywhere above
+ * it, up to the top of the range the reduced charge carries. Never below. Game odds; the designer's estimate is 1 to 5
+ * percent. Going past the range takes an exceptional sentence, which this game doesn't play.
  */
 export const JUDGE_ABOVE = 0.03;
 
@@ -1648,14 +1671,15 @@ function sentence(s: Game): string {
     const agreed = c.talked ? 0 : c.pos ?? 0.5;
     const months = c.months;
     if (agreed < 1 && next(s) < JUDGE_ABOVE) {
-      s.court!.judge = Math.min(1, agreed + Math.max(0.25, (1 - agreed) / 2));
+      // anywhere above the agreed number, up to the top of the charge's range
+      s.court!.judge = agreed + (1 - agreed) * (0.1 + 0.9 * next(s));
       setCourt(s, 'deal', c.talked, c.offer);
       if (s.court!.months > months)
-        return `You plead guilty. The judge isn't bound by the agreement, and doesn't follow it: the recommendation was ${fmtMonths(months)}, and the judge sentences you to ${fmtMonths(s.court!.months)}, ${posWord(s.court!.judge!)} of the standard range. Your plea stands.`;
+        return `You plead guilty. The judge isn't bound by the deal, and rejects it: the agreed sentence was ${fmtMonths(months)}, and the judge sentences you to ${fmtMonths(s.court!.months)}, within what ${c.offense.toLowerCase()} carries. Your plea stands.`;
       delete s.court!.judge; // the range left no room above: the agreement holds
       setCourt(s, 'deal', c.talked, c.offer);
     }
-    return `You plead guilty. The judge follows the agreement: ${fmtMonths(s.court!.months)}, ${posWord(agreed)} of the standard range.`;
+    return `You plead guilty. The judge accepts the deal: ${fmtMonths(s.court!.months)}.`;
   }
   let r = next(s);
   const j = JUDGE_ODDS.find((x) => (r -= x.p) < 0) ?? JUDGE_ODDS[0];
@@ -2331,6 +2355,49 @@ export function standIn(g: Game): Game {
   return s;
 }
 
+/**
+ * Walking off the camp (game odds). Most people are back the same day: a count that doesn't clear, a deputy on the
+ * county road. Some are gone a while, days or weeks. A few stay gone, and for them the game ends there.
+ */
+export const ESCAPE_ODDS = { gone: 0.08, aWhile: 0.27 };
+
+export function walkOff(g: Game): Game {
+  if (g.phase !== 'hub' || !atCamp(g) || g.flags.escaped || g.mo.seg) return g;
+  const s = clone(g);
+  s.lines = [];
+  s.flags.escaped = true;
+  decide(s, 'Walk off', 'Walked off the camp', 'Escape in the first degree, if caught.');
+  L(s, 'You wait for the crew truck to turn the corner, and you walk into the trees. Nobody yells. Nobody has noticed yet.');
+  const r = next(s);
+  if (r < ESCAPE_ODDS.gone) {
+    s.ending = 'escaped';
+    L(s, 'Count does not clear. By then you are on a county road, and then you are not. A warrant issues. You are gone.');
+    finish(s, 'Gone');
+    return s;
+  }
+  const days = r < ESCAPE_ODDS.gone + ESCAPE_ODDS.aWhile ? 3 + Math.floor(next(s) * 40) : 0;
+  L(s, days
+    ? `You are gone ${days} days. It ends the way it usually ends: someone you trusted, a traffic stop, a cousin's couch with a patrol car outside.`
+    : 'Count does not clear. By dark a county deputy has you in the back of his car, two miles from the fence.');
+  L(s, 'You are booked back in, behind a fence this time: Harlan.');
+  moveCustody(s, { custody: 'medium', facility: 'harlan', label: 'Medium' });
+  if (s.job) {
+    s.job = false;
+    L(s, 'Your camp job is gone, and outside work crews are closed to you for good.');
+  }
+  if (s.efv.status !== 'none') s.efv = { ...s.efv, status: 'none' };
+  L(s, 'Your file now says escape. No camp, no outside work, no extended family visits: for the rest of this sentence.');
+  placeSeg(s, 'after an escape', false);
+  chargeSerious(s, '550', 'Walking off the camp');
+  if (!s.flags.newCaseAt && !s.flags.newMonths) {
+    s.flags.newCaseAt = s.m + 1;
+    s.flags.newCaseEscape = true;
+    L(s, 'The facility refers it to the county prosecutor.');
+  }
+  finish(s, days ? `Gone ${days} days` : 'Walked off, and brought back');
+  return s;
+}
+
 /** A one-way door: erase every box and serve the full sentence. Write-ups cost no good time from now on. */
 export function stopCounting(g: Game): Game {
   if ((g.phase !== 'hub' && g.phase !== 'mail') || g.flags.stopped) return g;
@@ -2428,6 +2495,7 @@ function segReason(p?: { why: string; discretionary: boolean }): string {
   if (!p) return 'pending review';
   if (p.why.startsWith('a fight')) return 'after a fight';
   if (p.why.startsWith('for your own safety')) return 'for your own safety';
+  if (p.why.startsWith('after an escape')) return 'after you walked off the camp';
   if (p.why.startsWith('pending')) return 'pending an investigation nobody explains';
   return 'as a threat to the orderly operation of the facility';
 }
@@ -2591,6 +2659,12 @@ function custodyReview(s: Game) {
   // Plan Change Review every six months. Intake custody is not promoted for the first six.
   if (!s.flags.frmtPending && s.m > 1 && (s.m - 1) % 6 === 0) {
     const score = custodyScore(s);
+    // MI3 within six years of release goes to camp, if nothing in the file says otherwise
+    if (s.custody === 'minimum' && !atCamp(s) && monthsLeft(s) <= MI3_MONTHS && !s.flags.escaped) {
+      const f = moveCustody(s, PROMOTE.medium);
+      L(s, `Plan Change Review: custody score ${score}. You are within six years of release: MI3 becomes camp. You transfer to ${f.name}.`);
+      return;
+    }
     const up = PROMOTE[s.custody];
     if (!up || RANK[scoreBand(score)] <= RANK[s.custody]) {
       L(s, `Plan Change Review: custody score ${score}. You stay at ${cap(s.custody)}.`);
@@ -2598,6 +2672,15 @@ function custodyReview(s: Game) {
     }
     if (next(s) < 0.25) {
       L(s, `Plan Change Review: custody score ${score}, enough to promote. The facility overrides it and keeps you at ${cap(s.custody)}.`);
+      return;
+    }
+    if (up.custody === 'minimum' && s.flags.escaped) {
+      L(s, `Plan Change Review: custody score ${score}, enough for Minimum. Your file says escape: no camp, ever. You stay at ${cap(s.custody)}.`);
+      return;
+    }
+    if (up.custody === 'minimum' && monthsLeft(s) > MI3_MONTHS) {
+      moveCustody(s, { custody: 'minimum', facility: 'harlan', label: 'Minimum (MI3)' });
+      L(s, `Plan Change Review: custody score ${score}. Promoted to Minimum, but with more than six years to go it's MI3: you stay at Harlan, on the same tiers, with the same staff. Nothing about your days changes.`);
       return;
     }
     const f = moveCustody(s, up);
@@ -2779,6 +2862,7 @@ const efvFamily = (s: Game) => visitingTies(s).filter((t) => t.efv);
 export function efvBlock(s: Game): string | null {
   const e = s.efv;
   const f = facility(s.facilityId);
+  if (s.flags.escaped) return 'Barred: your file says escape. No extended family visits, for the rest of this sentence.';
   if (!f.efv) return `No extended family visits at ${f.name}.`;
   if (e.status === 'suspended') return `Suspended after a serious violation, through month ${e.until - 1}. Then you apply again.`;
   if (e.status === 'applied') return 'Application pending. It can take two to six months.';

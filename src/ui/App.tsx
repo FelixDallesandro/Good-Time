@@ -12,7 +12,7 @@ import { TOPICS, correspondents, topicsFor } from '../engine/replies';
 import { endDemo } from '../engine/autoplay';
 import { violation } from '../content/violations';
 import { SOURCES, WA_ALL, WA_BY_CUSTODY, WA_PRIOR, estimate, rateFor } from '../content/recidivism';
-import { CASES, FACTS, ROMAN, fmtMonths, fmtRange, posWord, sentenceFor } from '../content/sentencing';
+import { CASES, FACTS, ROMAN, fmtMonths, fmtRange, insideSentence, posWord, sentenceFor } from '../content/sentencing';
 import { CONDITIONS, GRE, communityCustody } from '../content/reentry';
 import { POLICY, RESEARCH } from '../content/research';
 import { HintBox, StepTracker, hintsOn, setHintsOn } from './Guide';
@@ -250,7 +250,7 @@ function Rules(p: { onBack: () => void }) {
         <summary>The court</summary>
         <p>Your sentence comes from Washington's sentencing grid: the seriousness of the charge against your offender score gives a standard range. Nobody sets the number until sentencing. The prosecutor charged high so the deal would sound good. You have three choices:</p>
         <ul>
-          <li><b>Take the deal:</b> a reduced charge. The prosecutor recommends a spot in the standard range. The judge almost always follows the agreement, but isn't bound by it (RCW 9.94A.431): rarely, the judge goes higher, and the plea stands.</li>
+          <li><b>Take the deal:</b> a reduced charge at an agreed sentence. The judge almost always accepts it, but isn't bound by it (RCW 9.94A.431): rarely, the judge rejects the agreed number and sentences higher, anywhere within the range the reduced charge carries, and the plea stands.</li>
           <li><b>Turn down the offer:</b> the next one might be better, the same, or worse. You can keep turning them down, but each refusal makes it likelier the prosecutor pulls the offer and you go to trial.</li>
           <li><b>Go to trial:</b> everything charged, and you will be convicted. The judge sets the number at sentencing: usually the top of the range, sometimes lower, rarely the bottom.</li>
         </ul>
@@ -309,6 +309,8 @@ function Rules(p: { onBack: () => void }) {
         <p><b>Serious</b> infractions go to a hearing. Plead guilty and the sanction is usually lighter, but you give up the appeal. Contest it and you'll almost certainly lose; you can appeal to the Superintendent, and that almost never works either. Sanctions follow DOC 460.050: good time by category, loss of privileges, confinement, and mandatory sanctions like two years off the weight pile for a fight. Any serious also suspends extended family visits for six months.</p>
         <p><b>Custody</b> follows a score (DOC 300.380). Every serious takes points off: 20 for a Category A, 15 for an assault, 10 for other Category B, 5 for C or D. Each turn without a serious adds a point back. Every six turns a Plan Change Review can move you one level at a time: below 40 is Close, 40 to 55 Medium, 56 and up Minimum. Lose 20 points in one review period and a review team looks at demoting you sooner. Sometimes the facility overrides the score either way.</p>
         <p><b>Administrative segregation</b> (DOC 320.200) takes you off the unit for up to thirty days. A fight always brings it. A lieutenant can also place anyone the facility sees as a threat, pending an investigation nobody explains. Go to seg from the workers tier and you lose the job.</p>
+        <p><b>Escape.</b> At a camp, you can walk off. Most people are caught, often the same day. Caught, it is escape in the first degree (RCW 9A.76.110), a class B felony whose time starts after this sentence ends, plus a 550 Escaping, a Category A serious infraction, and a file that says escape for good: no camp, no outside work, no extended family visits. Rarely, someone stays gone, and the sentence ends there.</p>
+        <p><b>MI3.</b> Minimum custody with more than six years to your earned release date is MI3, served at Harlan alongside medium custody: the same tiers, the same staff, the same days. Within six years, MI3 moves to camp.</p>
         <p><b>New charges.</b> An assault finding can be referred to the county prosecutor, though not always. With a weapon it's assault in the first degree. A new sentence starts the day this one ends.</p>
       </details>
       <details>
@@ -460,7 +462,7 @@ function Hud(p: { g: Game; canRewind: boolean; countTime: () => void; onQuit: ()
         <span>Standing <span className="pips">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < g.standing ? 'on' : ''} />)}</span></span>
         <span>Support <span className="pips">{Array.from({ length: 3 }, (_, i) => <i key={i} className={i < g.support ? 'on' : ''} />)}</span></span>
         <span>Commissary <b>{g.commissary}</b></span>
-        <span>Custody <b>{cap(g.custody)}</b> <span className="dim small">score {custodyScore(g)}</span></span>
+        <span>Custody <b>{cap(g.custody)}{g.custody === 'minimum' && g.facilityId === 'harlan' ? ' (MI3)' : ''}</b> <span className="dim small">score {custodyScore(g)}</span></span>
         {g.rumors.length > 0 && <span className="tag">{g.rumors.length} rumor{g.rumors.length > 1 ? 's' : ''}</span>}
         {g.proven && <span className="tag">Proven</span>}
         {grooveLabel(g) && <span className="tag">{grooveLabel(g)}</span>}
@@ -585,6 +587,29 @@ function SentencingFactors({ g }: { g: Game }) {
       <p className="small dim">
         No single case makes the point; the pattern does. Inside, the same thing happens again through officer discretion: the Eyes ledger below shows it.
       </p>
+    </div>
+  );
+}
+
+/** Walked off and still gone: what is waiting when they find you. */
+function Gone({ g }: { g: Game }) {
+  const ch = g.char!;
+  const bg = background(ch.backgroundId);
+  const pts = bg.score + (g.court?.counts ?? 1);
+  const esc = insideSentence(pts, 'trial', bg.case.map((c) => c.bad), false, { escape: true });
+  const owed = Math.round(Math.max(0, g.sentence - g.m) * (g.perTurn || 1));
+  return (
+    <div className="panel">
+      <h2>Gone</h2>
+      <p><T>You walked off the camp, and nobody brought you back. Not yet. A warrant issued the night count didn't clear. Most people who walk away are found: a traffic stop, a cousin's couch, someone who decided they couldn't keep hiding you.</T></p>
+      <h3>When they find you</h3>
+      <ul>
+        <li><T>{`A new felony: escape in the first degree (RCW 9A.76.110), class B. For an escape, every adult prior conviction counts a point (RCW 9.94A.525). At your offender score of ${pts}, the standard range is ${fmtRange(esc.range)}.`}</T></li>
+        <li><T>{`It starts only after you finish this sentence (RCW 9.94A.589(2)(a)): about ${owed} months still left on it when you walked.`}</T></li>
+        <li><T>A 550, Escaping: a Category A serious infraction. The heaviest sanctions, good time taken, and 20 points off your custody score.</T></li>
+        <li><T>Your file says escape for good. No camp, no outside work crew, no extended family visits. The next time you are classified, escape history comes off your custody score too (DOC 310.150).</T></li>
+      </ul>
+      <p className="small dim">Until then: no visits, no messages, no one you can call without it being a risk to them. Being gone is its own kind of sentence.</p>
     </div>
   );
 }
@@ -1062,7 +1087,7 @@ function CharacterCards({ g }: { g: Game }) {
         <p><T>{bg.front}</T></p>
         <p className="small"><b>Schooling.</b> {EDUCATION[ch.education] ?? EDUCATION.none}{ch.education === 'none' ? `. GED class: ${Math.min(GED_MONTHS, Number(g.flags.gedMonths ?? 0))} of ${GED_MONTHS} months. No job inside until you pass.` : '.'}</p>
         <p><b>{chg.name}.</b> <T>{ch.claim}</T></p>
-        <p className="small dim">At {g.phase === 'draft' || g.phase === 'sheet' || g.phase === 'reception' ? 'county jail, then reception' : fac.name} · Sentence {g.phase === 'draft' || g.phase === 'sheet' ? 'not yet set' : g.court ? fmtMonths(g.court.months) : `${g.sentence} months`} · Standing {g.standing} · Support {g.support}</p>
+        <p className="small dim">At {g.phase === 'draft' || g.phase === 'sheet' || g.phase === 'reception' ? 'county jail, then reception' : fac.name} · Sentence {g.phase === 'draft' || (g.phase === 'sheet' && g.court?.path === 'trial') ? 'not yet set' : g.court ? fmtMonths(g.court.months) : `${g.sentence} months`} · Standing {g.standing} · Support {g.support}</p>
         {publicFailings.map((f) => <p key={f.id} className="small"><b>{f.name}.</b> {f.text}</p>)}
         <div className="grid4">
           {STATS.map((k) => (
@@ -1160,8 +1185,10 @@ function Epilogue({ g, onAgain, onQuit }: { g: Game; onAgain: () => void; onQuit
 
   const early = g.sentence - g.m;
   const headline =
-    g.ending === 'released' && g.flags.newMonths
-      ? `You finished this sentence in ${clock(g, g.m)}. The next one, ${fmtMonths(Number(g.flags.newMonths))} for ${g.flags.newCaseLevel === 12 ? 'assault in the first degree' : 'assault in the second degree'}, started the next morning.`
+    g.ending === 'escaped'
+      ? `You walked off the camp in ${clock(g, g.m)}. As far as anyone knows, you're still gone.`
+      : g.ending === 'released' && g.flags.newMonths
+      ? `You finished this sentence in ${clock(g, g.m)}. The next one, ${fmtMonths(Number(g.flags.newMonths))} for ${g.flags.newCaseEscape ? 'escape in the first degree' : g.flags.newCaseLevel === 12 ? 'assault in the first degree' : 'assault in the second degree'}, started the next morning.`
       : g.ending === 'released'
       ? `You walked out in ${clock(g, g.m)}${early > 0 ? `, ${Math.round(early * g.perTurn)} month${Math.round(early * g.perTurn) === 1 ? '' : 's'} before your max date` : ', on your max date'}.`
       : g.ending === 'died'
@@ -1176,6 +1203,7 @@ function Epilogue({ g, onAgain, onQuit }: { g: Game; onAgain: () => void; onQuit
       : meet ? `At the gate: ${meet.who}. Your Support when you walked out was ${g.support}.`
         : 'At the gate: no one. You leave with a bus ticket and whatever is on your books.';
   if (g.flags.newMonths) notes.push('The prosecutor took the same act the hearing officer already punished, and made it a new sentence. One act, punished twice: once by the hearing officer, once by the court.');
+  if (g.flags.escaped && g.ending !== 'escaped') notes.push('You walked off the camp once. It followed you the rest of the sentence: a new felony, a Category A, and a file that says escape.');
   if (g.flags.ppm) notes.push('You walked out with a referral for prosecution behind you: Persistent Prison Misbehavior. The sentence was not the end of it.');
   const file = g.infractions.map((x, i) => ({ ...x, sim: simulated(i, cut?.infractions) })).filter((x) => x.result !== 'not_guilty');
 
@@ -1187,6 +1215,7 @@ function Epilogue({ g, onAgain, onQuit }: { g: Game; onAgain: () => void; onQuit
   return (
     <>
       {cut && <DemoDecisions g={g} />}
+      {g.ending === 'escaped' && <Gone g={g} />}
       <div className="panel">
         <h1 style={{ fontSize: '1.8rem' }}>{headline}</h1>
         <p className="dim">Everyone gets released. The question is what kind of person the sentence made you.</p>
@@ -1582,7 +1611,7 @@ function Court({ g, act }: { g: Game; act: Act }) {
   const trial = sentenceFor(ch.chargeId, bg.score, 'trial', bad, { facts });
   const row = (label: string, sen: typeof deal, sel: boolean, onPick: (x: Game) => Game, note: string) => (
     <button className={`choice ${sel ? 'sel' : ''}`} onClick={() => act(onPick)}>
-      <b>{label}: {rangeWith(sen)}</b>
+      <b>{label}: {sen.path === 'trial' ? rangeWith(sen) : fmtMonths(sen.months)}</b>
       <span className="small">
         {sen.sheet.offense}{sen.sheet.counts > 1 ? `, ${sen.sheet.counts} counts` : ''} (RCW {sen.sheet.rcw}), level {ROMAN[sen.sheet.level]}
         {sen.extra.map((x) => `, and ${x.offense} (RCW ${x.rcw})`).join('')}
@@ -1590,20 +1619,18 @@ function Court({ g, act }: { g: Game; act: Act }) {
         {sen.enhs.map((e) => `, plus ${e.label.startsWith('endangerment') ? '12 months and a day' : `${e.months} months`} for the ${e.label}${e.flat ? ', flat time' : ''}`).join('')}.
         {sen.sheet.strike ? ' A strike.' : ''}
       </span>
-      <span className="small dim"><T>{note}</T> Earned release: up to a third off{sen.enhs.some((e) => e.flat) ? ', but never the flat time on the enhancement' : ''}.</span>
+      <span className="small dim"><T>{note}</T> Earned release: {sen.path === 'trial' ? `up to a third off${sen.enhs.some((e) => e.flat) ? ', but never the flat time on the enhancement' : ''}` : `up to ${sen.earnedMax} months off`}.</span>
     </button>
   );
-  const was = posWord(cur.prevPos ?? 0.5);
-  const now = posWord(cur.pos ?? 0.5);
   const n = cur.refusals ?? 0;
   const turned = n === 1 ? 'You turned down an offer.' : `You have turned down ${n} offers.`;
   const OFFER_NOTE = {
     first: '',
-    better: `${turned} The prosecutor came back lower: they'll now recommend ${now} of the range, down from ${was}. They did not want to try it either.`,
+    better: `${turned} The prosecutor came back lower: ${fmtMonths(cur.prevMonths ?? deal.months)} down to ${fmtMonths(deal.months)}. They did not want to try it either.`,
     same: deal.range.low === deal.base
-      ? `${turned} The recommendation stays at the bottom of the range. There is nowhere lower to go.`
-      : `${turned} The recommendation stays at ${now} of the range, and they're not budging.`,
-    worse: `${turned} The prosecutor took it personally: they'll now recommend ${now} of the range, up from ${was}.`,
+      ? `${turned} The offer stays at ${fmtMonths(deal.months)}. That is already the bottom of what this charge carries: there is nowhere lower to go.`
+      : `${turned} The offer stays at ${fmtMonths(deal.months)}, and they're not budging.`,
+    worse: `${turned} The prosecutor took it personally: ${fmtMonths(cur.prevMonths ?? deal.months)} up to ${fmtMonths(deal.months)}.`,
     withdrawn: c.info
       ? `${turned} The prosecutor pulled it. There is no offer now. Unless you give them something, the case goes to trial.`
       : `${turned} The prosecutor pulled it. There is no offer now, and there will not be another: the case goes to trial.`
@@ -1621,10 +1648,10 @@ function Court({ g, act }: { g: Game; act: Act }) {
       </p>
       {facts.map((f) => <p key={f} className="small"><T>{FACTS[f].text}</T></p>)}
       {offer !== 'first' && <p className="small"><T>{OFFER_NOTE[offer]}</T></p>}
-      {!noDeal && row('Take the deal', deal, cur.path === 'deal' && !cur.talked, (x) => chooseCourt(x, 'deal'), `A reduced charge. The prosecutor will recommend ${posWord(cur.pos ?? 0.5)} of the range. The judge almost always follows the agreement, but isn't bound by it: rarely, a judge goes higher.`)}
+      {!noDeal && row('Take the deal', deal, cur.path === 'deal' && !cur.talked, (x) => chooseCourt(x, 'deal'), `A reduced charge at an agreed sentence. The judge almost always accepts the deal, but isn't bound by it: rarely, a judge rejects it and sentences higher, anywhere up to the top of what the reduced charge carries (${fmtMonths(deal.range.high + deal.enhMonths)}).`)}
       {canTalk && row(
         noDeal ? 'Testify, and get a deal back' : 'Take the deal and testify', talk, cur.path === 'deal' && cur.talked, (x) => chooseCourt(x, 'deal', true),
-        `${c.infoText} Agree to testify and give them a name, and the recommendation drops to the bottom of the range. It goes in the transcripts, and it can come out on the yard.`
+        `${c.infoText} Agree to testify and give them a name, and the agreed sentence drops to the bottom of what the charge carries. It goes in the transcripts, and it can come out on the yard.`
       )}
       {!noDeal && c.info && !canTalk && <p className="small dim">{c.infoText} Your lawyer already got you the bottom of the range. Telling would buy you nothing.</p>}
       {row('Go to trial', trial, cur.path === 'trial', (x) => chooseCourt(x, 'trial'), "Everything charged, and you will be convicted. The judge picks the number at sentencing: most give the top of the range for making the court do its job. A few land lower. Once in a while, one gives the bottom.")}

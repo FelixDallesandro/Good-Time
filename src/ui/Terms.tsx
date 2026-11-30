@@ -62,6 +62,7 @@ export const MATCH: Record<string, { phrases: string[]; cased?: boolean; notAfte
   'Confinement to cell': { phrases: ['confinement to cell', 'confined to cell'] },
   'Administrative segregation': { phrases: ['administrative segregation', 'ad seg', 'seg', 'segregation'] },
   'Protective custody': { phrases: ['protective custody'] },
+  Escape: { phrases: ['walk off', 'walked off', 'escape history', 'Escaping'] },
   'Security threat group': { phrases: ['security threat group', 'validated', 'validation'] },
   Debrief: { phrases: ['debrief', 'debriefing'] },
   Contraband: { phrases: ['contraband'] },

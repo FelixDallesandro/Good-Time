@@ -61,6 +61,8 @@ export const VIOLATIONS: Violation[] = [
   v('657', 'C3', 'Four or more general violations from separate incidents within 90 days'),
   v('658', 'C3', 'Failing to comply with a sanction'),
   // Category D
+  // WAC 137-25-030: 550 Escaping, Category A. Attempting a listed violation is charged the same as committing it.
+  v('550', 'A', 'Escaping'),
   v('555', 'D', 'Stealing property, or possessing another individual\'s property'),
   v('559', 'D', 'Gambling or possessing gambling paraphernalia'),
   v('741', 'D', 'Stealing food, the value of which is $10 or more'),

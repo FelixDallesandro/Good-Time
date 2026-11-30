@@ -1,5 +1,5 @@
 import {
-  actOf, confess, cutLeverage, denyRumor, efvBlock, has, leanOn, listingActive, payDebt, playMove, postProfile,
+  actOf, atCamp, confess, cutLeverage, walkOff, denyRumor, efvBlock, has, leanOn, listingActive, payDebt, playMove, postProfile,
   standIn, stayIn, stopCounting, applyEfv
 } from './engine';
 import { PEN_PAL } from '../content/classification';
@@ -175,6 +175,21 @@ export function openings(g: Game): Opening[] {
       gain: 'Usually it is "resolved" and nothing changes. On a 6, it is actually fixed, and you get a good-time box back.',
       verb: 'File it', sig: act, // once a stretch: the form doesn't get less pointless
       take: (x) => playMove(x, 'any_grievance')
+    });
+  }
+
+  // the camp: a fence you could step over, and people do
+  if (atCamp(g) && !g.flags.escaped) {
+    const pressure = g.strings.some((x) => x.type === 'debt') ? 'You owe people on this compound, and they know where you sleep.'
+      : g.support === 0 ? 'Nobody outside is waiting for you. Nobody outside would be hurt by it, either.'
+      : g.rumors.length >= 2 ? 'The rumors about you are getting around the camp.'
+      : 'The crew truck leaves at six. The fence is a line of posts. Every week, somebody looks at the tree line a little too long.';
+    out.push({
+      id: 'walk_off', title: 'Walk off the camp',
+      why: `${pressure} At a camp, there is nothing between you and the road but the count.`,
+      cost: 'Most people are caught: often the same day, sometimes after days or weeks. Caught, it is escape in the first degree (RCW 9A.76.110), a class B felony, with the time added after this sentence, and a 550 Escaping, a Category A serious infraction. Your file says escape from then on: no camp, no outside work, no extended family visits.',
+      gain: 'Out. For a day, a week, maybe longer. A few people are not brought back, for a while, and for them the sentence ends here.',
+      verb: 'Walk into the trees', sig: 'camp', again: 4, oneWay: true, take: walkOff
     });
   }
 

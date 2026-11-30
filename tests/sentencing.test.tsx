@@ -7,13 +7,12 @@ const noop = () => {};
 const drafted = (seed: number) => draftPick(newGame('harlan', seed), { chargeId: 'burglary', backgroundId: 'b5', outsideId: 'mother', name: 'T' });
 
 describe('sentencing', () => {
-  it('shows ranges in court, never a set number', () => {
+  it('shows the deal as a set number and trial as a range', () => {
     const g = drafted(1);
     const html = renderToString(<GameView g={g} act={noop} countTime={noop} canRewind={false} onQuit={noop} onCards={noop} onAgain={noop} />).replace(/<!-- -->/g, '');
-    expect(html).toMatch(/Take the deal: \d+\+? to \d+ months/);
+    expect(html).toMatch(/Take the deal: \d+ months</);
     expect(html).toMatch(/Go to trial: \d+\+? to \d+ months/);
-    expect(html).toContain('not yet set');
-    expect(html).not.toMatch(/up to \d+ months off/);
+    expect(html).not.toContain('not yet set'); // the deal is chosen by default, and its number is set
   });
   it('after trial, the judge usually gives the top, sometimes less, and rarely the bottom, always inside the range', () => {
     const seen: Record<string, number> = {};
@@ -40,10 +39,30 @@ describe('sentencing', () => {
       expect(s.court!.base).toBeLessThanOrEqual(s.court!.range.high);
       if (s.court!.months > g.court!.months) {
         above++;
-        expect(s.intake!.sentencing).toMatch(/isn't bound by the agreement/);
-      } else expect(s.intake!.sentencing).toMatch(/follows the agreement/);
+        expect(s.intake!.sentencing).toMatch(/isn't bound by the deal, and rejects it/);
+      } else expect(s.intake!.sentencing).toMatch(/accepts the deal/);
     }
     expect(above).toBeGreaterThan(0);
     expect(above / n).toBeLessThan(0.05);
+  });
+});
+
+describe('turning down an offer, on screen', () => {
+  it('changes the deal number the screen shows whenever the note says it changed', async () => {
+    const { refuseOffer } = await import('../src/engine/engine');
+    const shown = (g: ReturnType<typeof drafted>) =>
+      Number(renderToString(<GameView g={g} act={noop} countTime={noop} canRewind={false} onQuit={noop} onCards={noop} onAgain={noop} />)
+        .replace(/<!-- -->/g, '').match(/Take the deal: (\d+) months/)?.[1]);
+    let moved = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const g = drafted(seed);
+      const r = refuseOffer(g);
+      if (r.court!.offer === 'withdrawn') continue;
+      const html = renderToString(<GameView g={r} act={noop} countTime={noop} canRewind={false} onQuit={noop} onCards={noop} onAgain={noop} />).replace(/<!-- -->/g, '');
+      if (r.court!.offer === 'better') { expect(shown(r)).toBeLessThan(shown(g)); expect(html).toMatch(/down to/); moved++; }
+      if (r.court!.offer === 'worse') { expect(shown(r)).toBeGreaterThan(shown(g)); expect(html).toMatch(/up to \d+ months\./); moved++; }
+      if (r.court!.offer === 'same') expect(shown(r)).toBe(shown(g));
+    }
+    expect(moved).toBeGreaterThan(0);
   });
 });
