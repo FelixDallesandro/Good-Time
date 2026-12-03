@@ -3,7 +3,7 @@ import {
   background, charge, facility, failing, outside
 } from '../engine/content';
 import {
-  STATS, actOf, activeTies, advanceRelease, caseFacts, chooseCourt, classify, listingActive, postProfile, clock, refuseOffer, withdrawChance, appeal, appealRejection, applyEfv, displayName, releaseCard, routineLevel, availableMoves, beginSentence, cardChoices, cellieOf, choose, chooseVisit, confess, consp,
+  STATS, RECEPTION_APPEAL_ANSWER, cellieKnown, receptionAppeal, actOf, activeTies, advanceRelease, caseFacts, chooseCourt, classify, listingActive, postProfile, clock, refuseOffer, withdrawChance, appeal, appealRejection, applyEfv, displayName, releaseCard, routineLevel, availableMoves, beginSentence, cardChoices, cellieOf, choose, chooseVisit, confess, consp,
   conspFacts, continueResult, custodyScore, cutLeverage, denyRumor, draftPick, efvBlock, grooveCost, grooveLabel, ledgerRows, leanOn, letterSlots, lockReason,
   newGame, onSheet, payDebt, plead, playMove, playScene, preview, primaryTie, releaseMonth, rollEyes, sentencingFactors, sentencingRows, standIn, stayIn,
   stopCounting, submitLetters, tieActive, toMail, visitingTies, MESSAGE_LIMIT
@@ -39,7 +39,7 @@ function loadSave(): Game | null {
   try {
     const t = localStorage.getItem(SAVE);
     const g = t ? (JSON.parse(t) as Game) : null;
-    return g && g.v === 5 ? g : null;
+    return g && g.v === 6 ? g : null;
   } catch {
     return null;
   }
@@ -620,8 +620,8 @@ function TierBoard({ g }: { g: Game }) {
     <div className="panel">
       <h3>The tier board</h3>
       <div className="board">
-        {g.rumors.map((r, i) => <span key={`r${i}`} className="pin rumor">Rumor: {r.tag}</span>)}
-        {g.strings.map((s, i) => <span key={`s${i}`} className={`pin ${s.type}`}>{cap(s.type)} → {s.to}</span>)}
+        {g.rumors.map((r, i) => <span key={`r${i}`} className="pin rumor"><T>{`Rumor: ${r.tag}`}</T></span>)}
+        {g.strings.map((s, i) => <span key={`s${i}`} className={`pin ${s.type}`}><T>{`${cap(s.type)} → ${s.to}`}</T></span>)}
       </div>
     </div>
   );
@@ -906,6 +906,9 @@ function Mail({ g, act }: { g: Game; act: Act }) {
   );
   const set = (i: number, v: string) => setLines((a) => a.map((x, j) => (j === i ? v : x)));
   const setMsg = (i: number, patch: Partial<OutMsg>) => setMsgs((a) => a.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  // one message by default; sending more is the player's choice, up to the month's slots
+  const [shown, setShown] = useState(1);
+  const open = Math.min(shown, slots);
   const inbox = g.inbox.filter((x) => x.m === g.m);
   const notices = g.rejections.filter((x) => x.noticed === g.m || x.decidedAt === g.m);
   return (
@@ -973,13 +976,13 @@ function Mail({ g, act }: { g: Game; act: Act }) {
             : g.commsUntil >= g.m
               ? 'Your messages are restricted by a sanction. You can write them. They will not go out.'
               : 'Pick who, and a subject, and write to them. A subject with nothing under it is still a message, and they notice. Staff read every message. Some words put a message in review for a week or more, and nobody tells you which. Replies come next month.'}
-          {slots > 1 ? ` You can send ${slots} messages this month.` : ''}
+          {slots > 1 ? ` You can send up to ${slots} ${notebook ? 'entries' : 'messages'} this month.` : ''}
         </p>
         {notebook
-          ? lines.map((l, i) => (
+          ? lines.slice(0, open).map((l, i) => (
             <textarea key={i} value={l} maxLength={MESSAGE_LIMIT} placeholder="Write something…" onChange={(e) => set(i, e.target.value)} />
           ))
-          : msgs.map((msg, i) => {
+          : msgs.slice(0, open).map((msg, i) => {
             const tie = people.find((t) => t.id === msg.to) ?? people[0];
             const topics = topicsFor(g, tie);
             const topic = topics.includes(msg.topic as never) ? msg.topic : topics[0];
@@ -998,13 +1001,21 @@ function Mail({ g, act }: { g: Game; act: Act }) {
                   </label>
                 </div>
                 <textarea value={msg.text} maxLength={MESSAGE_LIMIT} placeholder={`Write to ${tie.to}…`} onChange={(e) => setMsg(i, { text: e.target.value })} />
+                {i > 0 && i === open - 1 && <button className="small" onClick={() => setShown(open - 1)}>Don't send this one</button>}
               </div>
             );
           })}
+        {open < slots && (
+          <div>
+            <button className="small" onClick={() => setShown(open + 1)}>
+              {notebook ? 'Write another entry' : 'Send an additional message'} ({slots - open} more available)
+            </button>
+          </div>
+        )}
         <button
           className="primary"
           disabled={g.visitPending}
-          onClick={() => act((s) => submitLetters(s, notebook ? lines : msgs.map((m) => {
+          onClick={() => act((s) => submitLetters(s, notebook ? lines.slice(0, open) : msgs.slice(0, open).map((m) => {
             const tie = people.find((t) => t.id === m.to) ?? people[0];
             const topics = topicsFor(s, tie);
             return { ...m, to: tie.id, topic: topics.includes(m.topic as never) ? m.topic : topics[0] };
@@ -1121,7 +1132,7 @@ function CharacterCards({ g }: { g: Game }) {
             <p className="small dim">Your secret is about <b>{ch.privateTag}</b>. Rumors tagged {ch.privateTag} are the ones that count toward turning this card over.</p>
             {privateFailings.map((f) => <p key={f.id} className="small"><b>{f.name}.</b> {f.text}</p>)}
             {ch.knownOfficer && <p className="small"><b>Known to staff:</b> {ch.knownOfficer}.</p>}
-            {g.phase !== 'sheet' && <p className="small dim"><T>{`Your cellie: ${cellieOf(g).front}`}</T></p>}
+            {g.phase !== 'sheet' && <p className="small dim"><T>{`Your cellie: ${cellieOf(g).front}${cellieKnown(g).length ? ` What you know: ${cellieKnown(g).join('; ')}.` : ''}`}</T></p>}
         </>
       </div>
     </>
@@ -1702,6 +1713,9 @@ function Reception({ g, act }: { g: Game; act: Act }) {
         <h3>Initial Custody Designation: {r.icd}</h3>
         {r.parts.map((x) => <div key={x.label} className="small">{x.v > 0 && x.label.startsWith('Starting') ? x.v : sign(x.v)} {x.label}</div>)}
         <p className="small dim">DOC 310.150: Close 0 to 34, Medium 35 to 47, Minimum 48 and up. You can appeal the custody level within 72 hours. The facility can't be appealed.</p>
+        {g.flags.appeal_custody
+          ? <p className="small">{RECEPTION_APPEAL_ANSWER.custody}</p>
+          : <button className="small" onClick={() => act((s) => receptionAppeal(s, 'custody'))}>Appeal the custody level</button>}
         <p>
           <b>{cap(r.custody)} custody{r.mi3 ? ' (MI3)' : ''}: {f.name}.</b> <T>{f.front}</T>
           {r.mi3 ? ' More than six years to your earned release date, so minimum custody is served at a Level 3 facility.' : ''}
@@ -1725,6 +1739,9 @@ function Reception({ g, act }: { g: Game; act: Act }) {
           The case manager works the High needs first. You'll be reassessed every {REASSESS_MONTHS} months. The needs can move. The risk level won't:
           DOC is still in the norming period, so it stays where intake put it. You sign form 07-057, and you have {WA_ONE_APPEAL_DAYS} days to appeal in writing.
         </p>
+        {g.flags.appeal_one
+          ? <p className="small">{RECEPTION_APPEAL_ANSWER.one}</p>
+          : <button className="small" onClick={() => act((s) => receptionAppeal(s, 'one'))}>Appeal in writing</button>}
       </div>
       <button className="primary" onClick={() => act(beginSentence)}>Get on the chain bus to {f.name}</button>
     </>

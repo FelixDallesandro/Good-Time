@@ -16,8 +16,9 @@ function audit(s: Game, seen: Record<string, number>, problems: string[]) {
   const inSeg = s.segUntil >= s.m;
   if (c.id === 'the_run' && !s.job) problems.push(`${at}: The Run with no job`);
   if (c.id === 'kitchen_job' && s.job) problems.push(`${at}: Kitchen Job while already working`);
-  if ((c.id === 'phone_vent' || c.id === 'store_man') && !cellieOf(s).has) problems.push(`${at}: needs a cellie with something going`);
-  if (c.id === 'store_man' && s.cellieId === 'store') problems.push(`${at}: the store man owes himself`);
+  if (c.id === 'phone_vent' && cellieOf(s).id !== 'phone') problems.push(`${at}: The Phone with no phone in the cell`);
+  if (c.id === 'store_man' && !cellieOf(s).failings.includes('in_debt')) problems.push(`${at}: The Store Man with a cellie who owes nothing`);
+  if (c.id === 'store_man' && cellieOf(s).id === 'store') problems.push(`${at}: the store man owes himself`);
   if (c.id === 'the_visit' && s.efv.status !== 'approved') problems.push(`${at}: The Visit with no EFV`);
   if (c.id === 'divorce_papers' && !activeTies(s).some((t) => t.role === 'partner')) problems.push(`${at}: divorce with no partner`);
   if (inSeg && c.kind === 'count' && !SEG_COUNT.includes(c.id)) problems.push(`${at}: unit count card in seg`);

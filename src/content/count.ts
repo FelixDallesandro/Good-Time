@@ -118,7 +118,14 @@ export const PROMPTS: Card[] = [
       { id: 'stop', label: 'Tell him to stop', text: 'A threat. If he calls it, follow through or fold.', threat: thr(fightRoll(0, 2, 0)) },
       { id: 'fight', label: 'Fight him', tag: 'violent', text: 'Behind a closed door there are fewer eyes: roll only white dice. Then roll for marks: on 1-3 your face shows the fight, and you lay low.', roll: fightRoll(0, 2, 0), effect: { standing: 1, hurtCheck: 1, marksCheck: true } },
       { id: 'move', label: 'Request a move', text: 'A kite to Staff. The yard may read it as telling.', effect: { newCellie: true }, sideRoll: { white: 2, on6: { coopRumors: 1 } } },
-      { id: 'tell', label: 'Tell staff', text: 'He takes the charge alone. Pin a cooperation rumor to yourself.', effect: { coopRumors: 1, informed: true, newCellie: true } }
+      { id: 'tell', label: 'Tell staff', text: 'He takes the charge alone. Pin a cooperation rumor to yourself.', effect: { coopRumors: 1, informed: true, newCellie: 'in' } }
+    ] }),
+  prompt({ id: 'cellie_fuse', title: 'Short Fuse',
+    text: 'Your cellie has been looking for it all week: the light, the toilet, the way you breathe. Tonight he finds it.',
+    choices: [
+      { id: 'fight', label: 'Fight him', tag: 'violent', text: 'Behind a closed door there are fewer eyes: roll only white dice. Then roll for marks: on 1-3 your face shows the fight, and you lay low.', roll: fightRoll(0, 2, 0), effect: { standing: 1, hurtCheck: 1, marksCheck: true } },
+      { id: 'take', label: 'Take it', style: 'withdraw', text: '-1 Standing. It will happen again.', effect: { standing: -1 } },
+      { id: 'move', label: 'Request a move', text: 'A kite to Staff. The yard may read it as telling.', effect: { newCellie: true }, sideRoll: { white: 2, on6: { coopRumors: 1 } } }
     ] }),
   prompt({ id: 'efv', title: 'Extended Family Visit',
     text: 'Two nights in a trailer inside the fence. A kitchen, a couch, a door you can close yourself. Staff still count you. For two days nobody calls you by your number. No Yard card, no Eyes. You write two lines home.',

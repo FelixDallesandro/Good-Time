@@ -1,7 +1,9 @@
 import {
-  ANYONE_MOVES, BACKGROUNDS, CELLIES, CHARGES, COUNT, FAILINGS, OFFICERS, OUTSIDES, PROMPTS, PULL_HABIT,
-  PULL_STICKY, YARD, background, cellie, charge, codeMove, facility, outside, CODE_MOVES
+  ANYONE_MOVES, BACKGROUNDS, CELLIE_FAILINGS, CELLIE_ITEMS, CELLIE_WHO, CHARGES, COUNT, FAILINGS, OFFICERS, OUTSIDES, PROMPTS, PULL_HABIT,
+  PULL_STICKY, YARD, background, charge, codeMove, facility, outside, CODE_MOVES
 } from './content';
+import { BAD_PAPERWORK, CAR_MOVES_ON_HIS_OWN, CAR_ODDS, GROUP_BY_ETHNICITY, CELLIE_FAILING_ODDS, CELLIE_NOTHING, PAPERWORK_ODDS, cellieFailingCount } from '../content/cellies';
+import { fightRoll, thr } from '../content/helpers';
 import { d, next, pickN, shuffle } from './rng';
 import { flaggedWords } from '../content/keywords';
 import { CATEGORY_POINTS, ICD_BASE, ICD_DEDUCT, ICD_ODDS, MI3_MONTHS, NEED_DOMAINS, PEN_PAL, REASSESS_MONTHS, TIE_LOSS, icdBand, waOne, EDUCATION_ODDS, GED_MONTHS } from '../content/classification';
@@ -14,7 +16,7 @@ import {
   GENERAL_SANCTIONS, NO_WEIGHTS, PETTY, PHONE_LOSS, SEG_CODES, SERIOUS_SANCTIONS, TRAFFICKING_GCT, violation
 } from '../content/violations';
 import type {
-  Card, Character, Choice, Cond, Effect, Game, Groove, Hearing, Infraction, Letter, Month, Officer, PullDef, RollSpec, RumorTag,
+  Card, Cellie, CellieNPC, Character, Choice, Cond, Effect, Game, Groove, Hearing, Infraction, Letter, Month, Officer, PullDef, RollSpec, RumorTag,
   DiceMod, DiceWhy, OutMsg, ShownRoll, SlipId, Stat, Style, Tie, TieDef, TieOp
 } from './types';
 
@@ -45,7 +47,33 @@ export const releaseMonth = (s: Game) => s.sentence - s.boxes;
 export const atCamp = (s: Game) => facility(s.facilityId).custody === 'minimum';
 /** Real months until release, for the MI3 line. */
 const monthsLeft = (s: Game) => Math.max(0, releaseMonth(s) - s.m) * (s.perTurn || 1);
-export const cellieOf = (s: Game) => cellie(s.cellieId);
+/** Your cellie as the rules read him: who he is, what he holds, and his failings, put together. */
+export function cellieOf(s: Game): Cellie {
+  const n = s.cellie;
+  const who = CELLIE_WHO.find((w) => w.id === n?.who);
+  const item = CELLIE_ITEMS.find((i) => i.id === n?.item);
+  const failings = n?.failings ?? [];
+  return {
+    id: item?.id ?? 'clean',
+    who: who?.id ?? '',
+    name: item?.name ?? 'Your cellie',
+    front: [who?.front, item?.tell].filter(Boolean).join(' '),
+    back: [item?.back ?? 'Nothing going.', ...failings.map((f) => CELLIE_FAILINGS.find((x) => x.id === f)?.name ?? f)].join(' '),
+    owns: item?.owns ?? 1,
+    has: !!item,
+    contraband: !!item,
+    drugs: !!item?.drugs || failings.includes('habit'),
+    code: item?.code,
+    cut: item?.cut,
+    failings,
+    paperwork: n?.paperwork ?? 'clean',
+    car: n?.car ?? 'none'
+  };
+}
+/** What you have seen of him for yourself. */
+export const cellieKnown = (s: Game) =>
+  (s.cellie?.known ?? []).map((f) => CELLIE_FAILINGS.find((x) => x.id === f)?.learned ?? f);
+const cellieHas = (s: Game, f: string) => !!s.cellie?.failings.includes(f);
 
 export type Act = 'intake' | 'yard' | 'long' | 'short';
 export function actOf(s: Game): Act {
@@ -269,9 +297,9 @@ function emptyMonth(officer: Officer): Month {
 export function newGame(facilityId: string, seed: number): Game {
   const f = facility(facilityId);
   const s: Game = {
-    v: 5, rng: seed | 0, phase: 'draft', custody: f.custody, facilityId, sentence: 12, court: null, perTurn: 1,
+    v: 6, rng: seed | 0, phase: 'draft', custody: f.custody, facilityId, sentence: 12, court: null, perTurn: 1,
     treatment: { sessions: 0, need: TREATMENT_SESSIONS, misses: 0, failed: false, done: false }, added: 0, m: 1, lastAct: '',
-    char: null, cellieId: '', draft: null, standing: f.startStanding, support: 0, ties: [], boxes: 0, maxBoxes: f.boxes,
+    char: null, cellie: null, draft: null, standing: f.startStanding, support: 0, ties: [], boxes: 0, maxBoxes: f.boxes,
     baseBoxes: f.boxes, gctLost: 0, classPoints: 0, crsBase: f.crs, progPoints: 0, infractions: [], hearings: [], lopUntil: 0, segUntil: 0, segPlacements: [], confinedUntil: 0,
     phoneUntil: 0, commsUntil: 0, visitMonths: [], efv: { status: 'none', decide: 0, next: 0, until: 0, done: 0 },
     commissary: 5, rumors: [], strings: [], proven: false, consBonus: 0, hurt: false, contraband: 0, job: false,
@@ -382,7 +410,7 @@ export function draftPick(
   s.ties = out.ties.map((t) => ({ ...t, gone: false, ready: 0 }));
   if (stats.heart.mod >= 1 && s.ties.length) s.ties[0].weight += 1;
   syncSupport(s);
-  s.cellieId = pickN(s, CELLIES, 1)[0].id;
+  s.cellie = dealCellie(s, false); // you are the one arriving: the paperwork is on you
 
   s.pull[ch.pull.id] = { tallies: 0, torn: false };
   if (failings.includes('habit')) s.pull[PULL_HABIT.id] = { tallies: 0, torn: false };
@@ -402,12 +430,32 @@ export function draftPick(
   if (failings.includes('in_debt')) s.strings.push({ type: 'debt', to: 'the store man' });
   if (failings.includes('holding')) s.flags.holding = true;
   if (s.custody === 'close') s.strings.push({ type: 'debt', to: 'your car' });
-  apply(s, cellieOf(s).setup);
+  apply(s, CELLIE_WHO.find((w) => w.id === s.cellie!.who)?.setup);
+  apply(s, CELLIE_ITEMS.find((i) => i.id === s.cellie!.item)?.setup);
   s.lines = [];
 
   s.phase = 'sheet';
   return s;
 }
+
+/**
+ * Reception's two appeals: the custody level (within 72 hours, DOC 310.150) and the Washington ONE result (in writing,
+ * within 7 days). You can file either. Neither moves: the points are the points, and during norming the risk level
+ * stays where intake put it. Game decision: they are never granted.
+ */
+export function receptionAppeal(g: Game, which: 'custody' | 'one'): Game {
+  if (g.phase !== 'reception') return g;
+  const key = which === 'custody' ? 'appeal_custody' : 'appeal_one';
+  if (g.flags[key]) return g;
+  const s = clone(g);
+  s.flags[key] = true;
+  decide(s, 'Reception', which === 'custody' ? 'Appealed the custody level' : 'Appealed the Washington ONE result');
+  return s;
+}
+export const RECEPTION_APPEAL_ANSWER = {
+  custody: 'A classification supervisor reviews it before the 72 hours are up. The points are the points: the designation stands.',
+  one: 'The answer comes back in writing. The scores stand, and during the norming period the risk level stays where intake put it.'
+};
 
 export function beginSentence(g: Game): Game {
   const s = clone(g);
@@ -439,7 +487,7 @@ function countApplies(s: Game, id: string): boolean {
   if (ONCE_COUNT.includes(id) && s.flags[`once_${id}`]) return false; // Dahl is only new once; Pruitt only retires once
   if (s.segUntil >= s.m && !SEG_COUNT.includes(id)) return false; // the unit's business happens without you
   if (id === 'visiting_closed') return visitingTies(s).length > 0; // a closed room costs nothing to someone nobody visits
-  if (id === 'transfer_bus') return !!s.cellieId;
+  if (id === 'transfer_bus') return !!s.cellie;
   return true;
 }
 
@@ -540,6 +588,12 @@ function startMonth(s: Game) {
   s.blueNext = 0;
   delete s.blueNextWhy;
   s.queue = [first];
+  if (!seg) {
+    const before = s.lines.length;
+    cellieMonth(s);
+    s.mo.notes.push(...s.lines.splice(before));
+  }
+  if (!seg && s.cellie?.pending && !s.queue.some((c) => c.id === 'cellie_week')) s.queue.push(cellieWeekCard(s));
   if (act === 'short') s.queue.push(drawCount(s));
   if (lvl >= 2 && !seg && next(s) < 0.5) s.queue.push(countCard(s));
   if (!seg && treatmentDue(s)) s.queue.push(treatmentCard(s));
@@ -568,7 +622,7 @@ function startMonth(s: Game) {
   // The Pull is never a choice: you roll for it
   const skip = !!s.flags.skip_pull;
   delete s.flags.skip_pull;
-  const forced = cellieOf(s).id === 'hooch' && (has(s, 'habit') || (!!s.char && charge(s.char.chargeId).pull.rule === 'possession'));
+  const forced = (cellieOf(s).id === 'hooch' || cellieHas(s, 'habit')) && (has(s, 'habit') || (!!s.char && charge(s.char.chargeId).pull.rule === 'possession'));
   if (!skip) {
     for (const def of pullDefs(s)) {
       if (s.pull[def.id]?.torn) continue;
@@ -669,8 +723,9 @@ function unwanted(s: Game, c: Card): boolean {
   if (c.id === 'the_run' && !s.job) return true;
   if (c.id === 'kitchen_job' && s.job) return true;
   // cards about what your cellie has going need a cellie with something going
-  if ((c.id === 'phone_vent' || c.id === 'store_man') && !cellieOf(s).has) return true;
-  if (c.id === 'store_man' && s.cellieId === 'store') return true; // he is the store man
+  if (c.id === 'phone_vent' && cellieOf(s).id !== 'phone') return true;
+  if (c.id === 'store_man' && !cellieHas(s, 'in_debt')) return true;
+  if (c.id === 'store_man' && cellieOf(s).id === 'store') return true; // he is the store man
   if (s.mo.lockdown && c.tag !== 'life') return true;
   if (c.tag === 'special') return false; // Missions and Leverage are never discarded by Standing
   const poliLocked = s.custody === 'close' || has(s, 'affiliated');
@@ -1052,7 +1107,9 @@ function resolveThreat(s: Game, card: Card, ch: Choice): boolean {
   L(s, 'They call it.');
   const followChoice: Choice = {
     id: 'follow', label: 'Follow through', tag: 'violent', hustle: ch.hustle,
-    text: 'Play it as a fight. If you are caught, it is a major.',
+    text: t.follow.auto
+      ? 'Play it as a fight, in front of officers: no roll. You are caught, and it is a serious (505 Fighting).'
+      : 'Play it as a fight. If you are caught, it is a major.',
     roll: t.follow.roll, auto: t.follow.auto, effect: t.follow.effect
   };
   const foldChoice: Choice = {
@@ -1205,7 +1262,10 @@ function searchRoll(s: Game, title: string, base: { blue: number; search: boolea
       L(s, `${ce.has ? ce.name : 'Your cellie'} does not claim it. The cell tag lands on you.`);
       const code = s.contraband > 0 && s.flags.cell_package ? inside[Math.floor(next(s) * inside.length)] : ce.code ?? '053';
       const serious = violation(code).cat !== 'general';
-      addBreak(s, `${title}: cell tag`, { blue: base.blue, search: base.search, severity: ce.id === 'shank' ? 'major' : 'rolled', gen: '053', ser: serious ? code : undefined });
+      // a cellie staff already watch brings a closer look to the whole cell
+      const watched = cellieHas(s, 'known_to_staff') ? 1 : 0;
+      if (watched) learnCellie(s, 'known_to_staff');
+      addBreak(s, `${title}: cell tag`, { blue: base.blue + watched, search: base.search, severity: ce.id === 'shank' ? 'major' : 'rolled', gen: '053', ser: serious ? code : undefined });
     }
   }
 }
@@ -1312,7 +1372,7 @@ function countAuto(s: Game, card: Card) {
       s.queue.unshift(clone(PROMPTS.get('debrief')!));
       break;
     case 'transfer':
-      newCellie(s);
+      newCellie(s, true);
       break;
     case 'holiday':
       s.commissary += 1;
@@ -2057,14 +2117,264 @@ function hurtCheck(s: Game, threshold: number) {
   }
 }
 
-function newCellie(s: Game) {
-  const next1 = pickN(s, CELLIES.filter((c) => c.id !== s.cellieId), 1)[0];
-  s.cellieId = next1.id;
+const pickOdds = <T>(s: Game, odds: { id: T; p: number }[]): T => {
+  let r = next(s);
+  return (odds.find((x) => (r -= x.p) < 0) ?? odds[odds.length - 1]).id;
+};
+
+/** Deal a cellie from the deck's parts. */
+function dealCellie(s: Game, movedIn: boolean): CellieNPC {
+  const who = pickN(s, CELLIE_WHO.filter((w) => w.id !== s.cellie?.who), 1)[0];
+  const draw = Math.floor(next(s) * (CELLIE_ITEMS.length + CELLIE_NOTHING));
+  const item = who.clean || draw >= CELLIE_ITEMS.length ? '' : CELLIE_ITEMS[draw].id;
+  const failings = pickN(s, CELLIE_FAILINGS, cellieFailingCount(d(s, 6))).map((f) => f.id);
+  return { who: who.id, item, failings, paperwork: pickOdds(s, PAPERWORK_ODDS), car: pickOdds(s, CAR_ODDS), since: s.m, movedIn, known: [] };
+}
+
+const affiliatedNow = (s: Game) => has(s, 'affiliated') || !!s.flags.validated;
+
+/** `movedIn`: you stayed and he arrived, so the paperwork is on him. Otherwise you moved, and it is on you. */
+function newCellie(s: Game, movedIn = false, depth = 0) {
+  s.cellie = dealCellie(s, movedIn);
+  const ce = cellieOf(s);
   delete s.flags.living_seen;
   delete s.flags.cellie_gone;
-  L(s, `You have a new cellie: ${next1.front}`);
-  L(s, 'He asks to see your J&S before you put your property down. It lists your charges and nothing else.');
-  apply(s, next1.setup);
+  delete s.flags.cellie_talked;
+  L(s, `You have a new cellie: ${ce.front}`);
+  L(s, movedIn
+    ? 'He carries his property in. He is the one who just arrived, so the paperwork is on him: he has up to a week to show his J&S.'
+    : 'He was here first, so the paperwork is on you: he asks to see your J&S before you put your property down. It lists your charges and nothing else.');
+  apply(s, CELLIE_WHO.find((w) => w.id === s.cellie!.who)?.setup);
+  apply(s, CELLIE_ITEMS.find((i) => i.id === s.cellie!.item)?.setup);
+  if (!movedIn) return;
+  if (ce.paperwork !== 'clean' && depth < 3 && next(s) < BAD_PAPERWORK.carHandles) {
+    L(s, `${paperworkNews(ce.paperwork)} Before the week is out, a car takes care of it: a Mission is sent on him. He goes out on a gurney, and his property is packed by staff.`);
+    newCellie(s, true, depth + 1);
+    return;
+  }
+  if (ce.paperwork !== 'clean') s.cellie.pending = 'paperwork';
+  else if (affiliatedNow(s) && ce.car !== 'yours') {
+    if (depth < 3 && next(s) < CAR_MOVES_ON_HIS_OWN) {
+      L(s, 'He is not your car. He was told he had a week to find somewhere else to live, and he finds it. He rolls his property up.');
+      newCellie(s, true, depth + 1);
+      return;
+    }
+    s.cellie.pending = 'car';
+  }
+  if (s.cellie.pending) s.queue.push(cellieWeekCard(s));
+}
+
+function learnCellie(s: Game, f: string) {
+  if (s.cellie && !s.cellie.known.includes(f)) s.cellie.known.push(f);
+}
+
+/** The week is up: his paperwork, or his car, is a problem, and the tier expects something to happen. */
+export function cellieWeekCard(s: Game): Card {
+  const p = s.cellie!.paperwork;
+  if (s.cellie!.pending === 'car') {
+    return {
+      id: 'cellie_week', kind: 'prompt', title: 'Not Your Car',
+      text: 'He is not your car. He was told he had a week to find somewhere else to live. The week is up, and his property is still on the bunk. You told him to leave and he did not: the yard expects you to fight him. Your car is waiting to see what you do.',
+      choices: [
+        { id: 'fight', label: 'Fight him', tag: 'violent', text: 'What the yard expects. Behind a closed door: only white dice, and staff still write up a fight. +1 Standing. He is gone after.', roll: fightRoll(0, 2, 0), effect: { standing: 1, hurtCheck: 1, cellie: 'moves' } },
+        { id: 'car', label: 'Take it to your car', tag: 'takeToCar', text: '-1 Standing: going to them instead of handling it yourself reads as weak. They might send someone on him and give you a pass, or send you back to handle it.', effect: { cellie: 'toCar' } },
+        { id: 'ride', label: 'Leave it', text: '-2 Standing. The yard sees you punked in your own cell. Your car turns on you: a Mission is sent on you, and it happens on the yard, in public.', effect: { cellie: 'carRide' } }
+      ]
+    };
+  }
+  const fight = fightRoll(0, 2, 0);
+  const group = rentTo(s);
+  const cut = group === 'your car'
+    ? `You keep ${BAD_PAPERWORK.carKeep} of every ${BAD_PAPERWORK.rent}; the rest goes to your car.`
+    : `You are in no car, so ${group} will want a cut, or take it straight from him.`;
+  return {
+    id: 'cellie_week', kind: 'prompt', title: 'His Paperwork',
+    text: `${paperworkNews(p)} The tier expects you to check him in. Whatever you do, do something: leaving him on your bunk reads as condoning him.`,
+    choices: [
+      { id: 'checkin', label: 'Tell him to check in', text: 'What the tier expects. Some men go quietly. Just as many do not: loud and violent, or quiet and violent. Even odds it turns into a fight.', effect: { cellie: 'checkin' } },
+      { id: 'fight', label: 'Fight him', tag: 'violent', text: 'Behind a closed door: only white dice, and staff still write up a fight. +1 Standing, no payback. He is gone after.', roll: fight, effect: { standing: 1, hurtCheck: 1, cellie: 'fight' } },
+      { id: 'rent', label: 'Charge him rent', text: `He stays and pays ${BAD_PAPERWORK.rent} store a month to keep his bunk. The month he cannot pay, he checks in or gets clipped. ${cut}`, effect: { cellie: 'rent' } },
+      { id: 'both', label: 'Fight him and take his store', tag: 'violent', text: `Only white dice. +1 Standing, and his store: ${BAD_PAPERWORK.rent}, shared the same way. He is gone after.`, roll: fight, effect: { standing: 1, hurtCheck: 1, cellie: 'fightPunk' } },
+      { id: 'ride', label: 'Leave it', text: '-2 Standing. It reads as condoning him, and your own people turn on you: a Mission is sent on you. A car may take care of him too.', effect: { cellie: 'ride' } }
+    ]
+  };
+}
+
+/** Your car sent you back to handle it yourself. */
+function notYourCarFightCard(): Card {
+  return {
+    id: 'cellie_fights', kind: 'prompt', title: 'Handle It',
+    text: 'Your car sent you back. He is still on the bunk, and everyone is waiting to see what you do.',
+    choices: [
+      { id: 'fight', label: 'Fight him', tag: 'violent', text: 'Behind a closed door: only white dice, and staff still write up a fight. +1 Standing. He is gone after.', roll: fightRoll(0, 2, 0), effect: { standing: 1, hurtCheck: 1, cellie: 'moves' } },
+      { id: 'ride', label: 'Leave it', text: '-2 Standing. The yard sees you punked in your own cell. Your car turns on you: a Mission is sent on you, and it happens on the yard, in public.', effect: { cellie: 'carRide' } }
+    ]
+  };
+}
+
+/** He would not go quietly. */
+function cellieFightsCard(): Card {
+  return {
+    id: 'cellie_fights', kind: 'prompt', title: 'He Will Not Go',
+    text: 'He is not checking in. The door is closed and it is the two of you.',
+    choices: [
+      { id: 'fight', label: 'Fight him', tag: 'violent', text: 'Behind a closed door: only white dice, and staff still write up a fight. +1 Standing. He is gone after.', roll: fightRoll(0, 2, 0), effect: { standing: 1, hurtCheck: 1, cellie: 'fight' } },
+      { id: 'ride', label: 'Back off', text: '-2 Standing. He stays on your bunk, the tier reads it as condoning him, and your own people turn on you: a Mission is sent on you.', effect: { cellie: 'ride' } }
+    ]
+  };
+}
+
+function paperworkNews(p: CellieNPC['paperwork']): string {
+  return p === 'missing'
+    ? 'A week goes by. He still has not shown anyone his paperwork. Nobody on the tier waits longer than that.'
+    : p === 'sex_offense'
+      ? 'He shows his J&S. The charge on it is a sex offense. By chow, the tier knows.'
+      : 'His J&S lists his charges and nothing else. Then word comes from two tiers down: on his case, he told.';
+}
+
+/** Who takes a share of what you take off him: your car, or the men you run with. */
+function rentTo(s: Game): string {
+  if (affiliatedNow(s)) return 'your car';
+  const eth = s.char ? background(s.char.backgroundId).ethnicity : '';
+  return GROUP_BY_ETHNICITY[eth] ?? 'the men you run with';
+}
+
+/** Store taken off him, shared out: your car takes its part; with no car, the men you run with take a cut or all of it. */
+function splitStore(s: Game): { keep: number; to: string } {
+  const to = rentTo(s);
+  const keep = to === 'your car' || next(s) >= BAD_PAPERWORK.groupTakesAll ? BAD_PAPERWORK.carKeep : 0;
+  return { keep, to };
+}
+
+function takeStore(s: Game, share: { keep: number; to: string }, what: string) {
+  s.commissary += share.keep;
+  const rest = BAD_PAPERWORK.rent - share.keep;
+  if (share.keep === 0) L(s, `${cap(share.to)} take ${what} straight from him. None of it comes to you.`);
+  else L(s, `${cap(what)}: Commissary +${share.keep}. ${cap(share.to)} take${share.to === 'your car' ? 's' : ''} the other ${rest}.`);
+}
+/** You did not deal with it, so your own people will deal with you: you get clipped, in public. No getting away with it. */
+function condoneMission(s: Game) {
+  shuffleIn(s, 'mission');
+  L(s, 'You did not deal with it, so your own people will deal with you. A Mission is shuffled into the deck, with your name on it.');
+}
+
+/** How the week ends. Every path ends with him gone and someone new on the bunk. */
+function cellieStep(s: Game, how: NonNullable<Effect['cellie']>) {
+  if (!s.cellie) return;
+  delete s.cellie.pending;
+  switch (how) {
+    case 'fight':
+      L(s, 'He rolls his property up that night.');
+      break;
+    case 'fightPunk':
+      takeStore(s, splitStore(s), 'his store');
+      L(s, 'He checks in before count.');
+      break;
+    case 'rent': {
+      const share = splitStore(s);
+      s.cellie.rent = share;
+      L(s, `He pays to keep his bunk: ${BAD_PAPERWORK.rent} store a month.`);
+      takeStore(s, share, 'the first month\'s rent');
+      return; // he stays
+    }
+    case 'checkin':
+      // telling a man to check in is as likely to start a fight as to end one (the user's rule: even odds)
+      if (next(s) < BAD_PAPERWORK.checksInQuietly) {
+        L(s, 'You tell him to check in. He does not argue. He packs his property and asks the officer for protective custody before count.');
+        break;
+      }
+      L(s, next(s) < 0.5
+        ? 'You tell him to check in. He gets loud, then he gets up off the bunk.'
+        : 'You tell him to check in. He does not say anything. He sets down what he is holding and squares up.');
+      s.queue.unshift(cellieFightsCard());
+      return; // he is still here until it is settled
+
+    case 'moves':
+      L(s, 'He rolls up his property and finds another cell.');
+      break;
+    case 'hit':
+      L(s, 'He is hit on the tier a few days later and goes out on a gurney. You were nowhere near it.');
+      break;
+    case 'toCar':
+      addStanding(s, -1);
+      if (next(s) < BAD_PAPERWORK.carGivesPass) {
+        L(s, 'Your car hears you out. It costs you with them, but they give you a pass this once and send someone on him. He is hit on the tier.');
+        break;
+      }
+      L(s, 'Your car hears you out and sends you back: it is your cell, so it is yours to handle.');
+      s.queue.unshift(notYourCarFightCard());
+      return; // he is still here until it is settled
+    case 'carRide':
+      // told to leave and still there: you let him punk you, and your car turns on you
+      addStanding(s, -2);
+      L(s, 'You let it ride. The yard sees a man who would not leave when told, and you letting him stay. Your car turns on you.');
+      shuffleIn(s, 'mission');
+      L(s, 'A Mission is shuffled into the deck, with your name on it. Your car takes care of him too: he is hit on the tier.');
+      break;
+    case 'ride':
+      // doing nothing is the worst of it: he stays, and the tier reads it as condoning him
+      s.cellie.condoned = true;
+      addStanding(s, -2);
+      L(s, 'You leave him on your bunk. The tier reads it as condoning him.');
+      condoneMission(s);
+      return;
+  }
+  newCellie(s, true);
+}
+
+/** His failings, run for him. Each one can land on you, and you learn it when it does. */
+export function cellieMonth(s: Game) {
+  const ce = s.cellie;
+  if (!ce || s.m <= ce.since || s.flags.cellie_gone) return;
+  if (ce.rent) {
+    // he pays every month, or he goes: he checks in, or he gets clipped
+    if (next(s) < BAD_PAPERWORK.rentMissed) {
+      L(s, next(s) < 0.5
+        ? 'Rent day, and he does not have it. He checks in before count.'
+        : 'Rent day, and he does not have it. He is clipped on the way back from chow, in front of everyone, and goes out on a gurney.');
+      newCellie(s, true);
+      return;
+    }
+    takeStore(s, ce.rent.to === 'your car' ? ce.rent : splitStore(s), 'his rent');
+  }
+  if (ce.condoned) {
+    if (next(s) < BAD_PAPERWORK.monthlyHit) {
+      L(s, 'A car takes care of what you would not: a Mission is sent on your cellie. He goes out on a gurney.');
+      newCellie(s, true);
+      return;
+    }
+  }
+  const f = (id: string) => ce.failings.includes(id);
+  const o = CELLIE_FAILING_ODDS;
+  if (f('informant') && next(s) < o.informant) {
+    learnCellie(s, 'informant');
+    L(s, 'Your cell is pulled for a search, and only yours. Nobody says why. Your cellie does not look surprised.');
+    searchRoll(s, 'Targeted search', { blue: 1, search: true });
+  }
+  if (f('sticky_fingers') && s.commissary > 0 && next(s) < o.sticky_fingers) {
+    learnCellie(s, 'sticky_fingers');
+    const n = Math.min(s.commissary, 1 + Math.floor(next(s) * 2));
+    s.commissary -= n;
+    L(s, `Store goes missing from your locker: Commissary -${n}. He was the only other one in the cell.`);
+  }
+  if (f('loose_mouth') && !s.flags.cellie_talked && s.char && next(s) < o.loose_mouth) {
+    learnCellie(s, 'loose_mouth');
+    s.flags.cellie_talked = true;
+    L(s, 'Your cellie talks on the tier about what he has seen in the cell.');
+    pin(s, s.char.privateTag);
+  }
+  if (f('short_fuse') && next(s) < o.short_fuse) {
+    learnCellie(s, 'short_fuse');
+    s.queue.push(clone(PROMPTS.get('cellie_fuse')!));
+  }
+  if (f('habit') && !ce.known.includes('habit') && next(s) < o.habit) {
+    learnCellie(s, 'habit');
+    L(s, 'Your cellie is using. Whatever he uses is in the cell with you.');
+  }
+  if (f('in_debt') && !ce.known.includes('in_debt') && next(s) < o.in_debt) {
+    learnCellie(s, 'in_debt');
+    L(s, "The store man's runner comes by the door twice in one day. Your cellie owes.");
+  }
 }
 
 function addSentence(s: Game, n: number) {
@@ -2195,7 +2505,7 @@ function apply(s: Game, e: Effect | undefined, ch?: Choice) {
     L(s, `You take a cut from ${ce.name}. If it's found, you take the tag.`);
     apply(s, ce.cut);
   }
-  if (e.newCellie) newCellie(s);
+  if (e.newCellie) newCellie(s, e.newCellie === 'in');
   if (e.marksCheck && d(s, 6) <= 3) {
     s.flags.marked = true;
     L(s, 'Your face shows the fight. You lay low: you skip your next scene.');
@@ -2222,6 +2532,7 @@ function apply(s: Game, e: Effect | undefined, ch?: Choice) {
   if (e.repeat) s.flags.__repeat = true;
   if (e.treatment) treatmentStep(s, e.treatment);
   if (e.paperwork) paperworkStep(s, e.paperwork);
+  if (e.cellie) cellieStep(s, e.cellie);
   if (e.newCase) newCaseStep(s, e.newCase);
   if (e.flag) {
     s.flags[e.flag] = true;
@@ -2604,7 +2915,7 @@ function seriousSanction(s: Game, h: Hearing, plea: 'guilty' | 'contest') {
     s.consBonus += 1;
     L(s, 'Staff validate you: +1 Conspicuity.');
   }
-  if (cellieOf(s).id === 'oldhead' && !s.flags.oldhead_gone) {
+  if (cellieOf(s).who === 'oldhead' && !s.flags.oldhead_gone) {
     s.flags.oldhead_gone = true;
     addStanding(s, -3);
     L(s, 'The old head rolls you out for bringing heat.');
@@ -2772,7 +3083,7 @@ export function rollEyes(g: Game): Game {
       dice: { blueNo: 0, blue: 0, white: 3, gray: 0, rumor: 0, applies: false }
     });
   }
-  L(s, s.mo.breaks.length ? 'Staff roll behind the screen. They say only "clean" or "caught."' : 'Nothing was done that staff could write up.');
+  L(s, s.mo.breaks.length ? 'Staff roll behind the screen. They say only "clean" or "caught."' : 'You broke no rules this month.');
   for (const b of s.mo.breaks) {
     const total = b.dice.blue + b.dice.white + b.dice.gray + b.dice.rumor;
     let sixes = 0;
@@ -2810,7 +3121,9 @@ export function rollEyes(g: Game): Game {
   const petty = (o.mood === 'cruel' ? 0.3 : o.name === 'Dahl' ? 0.25 : o.mood === 'decent' ? 0.02 : 0.08) + 0.05 * Math.max(0, consp(s)) + (hasPriors(s) ? 0.05 : 0);
   if (!s.mo.noBlue && !s.mo.noPetty && next(s) < petty) {
     const code = PETTY[Math.floor(next(s) * PETTY.length)];
-    L(s, `${o.name} writes you up. CAUGHT. It is the officer's call, and the officer made it.`);
+    L(s, s.mo.breaks.length
+      ? `${o.name} writes you up. CAUGHT. It is the officer's call, and the officer made it.`
+      : `${o.name} writes you up anyway. CAUGHT. It is the officer's call, and the officer made it.`);
     generalInfraction(s, code, `${o.name}'s write-up`, true);
   }
   // discretion: the lieutenant on shift can place anyone the facility sees as a threat, pending investigation

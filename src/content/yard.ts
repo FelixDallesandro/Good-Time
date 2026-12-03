@@ -1,8 +1,12 @@
 import type { Card, Choice } from '../engine/types';
-import { fightEffect, fightRoll, thr, yard } from './helpers';
+import { fightEffect, fightRoll, seenFightText, thr, yard } from './helpers';
 
 const fight = (label: string, text: string, roll = fightRoll(), echoes = ['payback']): Choice => ({
   id: 'fight', label, tag: 'violent', text, roll, effect: fightEffect(echoes)
+});
+/** A fight in front of officers: always caught, no Eyes roll. */
+const seenFight = (label: string, echoes = ['payback']): Choice => ({
+  id: 'fight', label, tag: 'violent', text: seenFightText, auto: true, roll: fightRoll(), effect: fightEffect(echoes)
 });
 const letGo = (text: string, effect = { standing: -1 } as Choice['effect']): Choice => ({
   id: 'let_go', label: 'Let it go', tag: 'letGo', text, effect
@@ -15,17 +19,17 @@ const TEST: Card[] = [
   yard({ id: 'disrespected', tag: 'test', title: 'Disrespected',
     text: 'Someone from another car shoves past you at the microwave and says something in front of everyone. The dayroom goes quiet. Your car is watching. So is the officer in the bubble.',
     choices: [
-      fight('Fight', 'Fight (1 blue, 3 white, 1 gray). +1 Standing whether or not you are caught. Caught: 505 Fighting, a serious. Payback will come.'),
+      seenFight('Fight'),
       letGo('-1 Standing, pin a rumor, shuffle He Tries Again in.', { standing: -1, rumors: 1, echoes: ['he_tries_again'] }),
-      { id: 'squash', label: 'Squash it', text: 'Threaten him, and mean it. At Standing 3+ or Proven it works. Otherwise it is a bet.', threat: thr(fightRoll(), { foldEchoes: ['payback', 'he_tries_again'] }) },
+      { id: 'squash', label: 'Squash it', text: 'Threaten him, and mean it. At Standing 3+ or Proven it works. Otherwise it is a bet, and if he calls it, the fight is in front of the bubble.', threat: thr(fightRoll(), { foldEchoes: ['payback', 'he_tries_again'], seen: true }) },
       { id: 'car', label: 'Take it to your car', tag: 'takeToCar', text: 'You owe them. They will call it in.', effect: { debt: 'your shot caller' } }
     ] }),
   yard({ id: 'cut_in_line', tag: 'test', title: 'Cut in Line',
     text: "A man cuts in front of you at chow and looks back to see what you'll do.",
     choices: [
-      fight('Fight in the chow hall', 'Fight (2 blue, 4 white, 1 gray).', fightRoll(2, 4, 1)),
+      seenFight('Fight in the chow hall'),
       letGo('-1 Standing.'),
-      { id: 'loud', label: 'Say something loud enough to carry', text: 'A threat.', threat: thr(fightRoll(2, 4, 1)) }
+      { id: 'loud', label: 'Say something loud enough to carry', text: 'A threat. If he calls it, the fight is in the chow hall.', threat: thr(fightRoll(), { seen: true }) }
     ] }),
   yard({ id: 'the_channel', tag: 'test', title: 'The Channel',
     text: 'Someone changes the dayroom TV in the middle of your game.',
@@ -233,7 +237,7 @@ const LIFE: Card[] = [
     choices: [
       { id: 'cover', label: 'Cover him', needs: { commissary: 6 }, text: "Pay what he owes (6 store). He owes you.", effect: { commissary: -6, leverage: true } },
       { id: 'handle', label: 'Tell him to handle it', text: "If the store man comes to the cell, you're in the room.", effect: { echoes: ['store_collects'] } },
-      { id: 'stash', label: 'Tell the store man where his stash is', text: "+1 Standing with the store man, and your cellie knows.", effect: { standing: 1, newCellie: true } }
+      { id: 'stash', label: 'Tell the store man where his stash is', text: "+1 Standing with the store man, and your cellie knows.", effect: { standing: 1, newCellie: 'in' } }
     ] }),
   yard({ id: 'phone_vent', tag: 'life', title: 'The Phone',
     text: "A search team is two cells away, and your cellie's phone is somewhere in your cell. A phone is a Category A, the same as a weapon: it means someone in a uniform brought it in, and the institution will want to know who.",
@@ -339,9 +343,9 @@ const SPECIAL: Card[] = [
   yard({ id: 'he_tries_again', tag: 'test', echo: true, title: 'He Tries Again',
     text: 'The same man takes your seat at chow. Everyone remembers last time.',
     choices: [
-      fight('Fight now', 'With more eyes (2 blue, 4 white, 1 gray).', fightRoll(2, 4, 1)),
+      seenFight('Fight now'),
       letGo('-2 Standing.', { standing: -2 }),
-      { id: 'squash', label: 'Squash it', text: 'A threat, with -1 to the roll.', threat: thr(fightRoll(2, 4, 1), { mod: -1 }) }
+      { id: 'squash', label: 'Squash it', text: 'A threat, with -1 to the roll. If he calls it, the fight is in the chow hall.', threat: thr(fightRoll(), { mod: -1, seen: true }) }
     ] }),
   yard({ id: 'leverage', tag: 'special', echo: true, title: 'Leverage',
     text: "Someone knows people outside put money on your books. They want a cut, or they'll start something and make sure your name ends up on the infraction report.",

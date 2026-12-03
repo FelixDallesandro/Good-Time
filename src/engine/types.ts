@@ -126,7 +126,8 @@ export interface Effect {
   defer?: { in: number; unit: 'month' | 'act'; chance?: number; effect: Effect };
   monthly?: { label: string; commissary?: number; standing?: number; untilAct?: boolean };
   cellieCut?: boolean;
-  newCellie?: boolean;
+  /** true: you move to a new cell. 'in': you stay, and a new man is moved in with you. */
+  newCellie?: boolean | 'in';
   marksCheck?: boolean;
   markHit?: boolean;
   visitBan?: 'month' | 'act';
@@ -140,6 +141,8 @@ export interface Effect {
   lockdown?: boolean;
   treatment?: 'comply' | 'refuse';
   paperwork?: 'show' | 'deny' | 'pc';
+  /** Dealing with a cellie whose paperwork, or car, is a problem. */
+  cellie?: 'fight' | 'rent' | 'fightPunk' | 'checkin' | 'moves' | 'hit' | 'ride' | 'carRide' | 'toCar';
   newCase?: 'deal' | 'trial';
   segSafety?: number; // chance staff move you off mainline for your own safety (not discipline)
   log?: string;
@@ -275,8 +278,63 @@ export interface Outside {
   ties: TieDef[];
   lineHome: Card;
 }
-export interface Cellie {
+/** What a cellie's J&S shows, or doesn't: the burden is on whoever just arrived. */
+export type Paperwork = 'clean' | 'sex_offense' | 'cooperated' | 'missing';
+/** His car, as it bears on yours: only matters when you are affiliated. */
+export type CellieCar = 'yours' | 'other' | 'none';
+/** Who he is: what you see when he walks in. */
+export interface CellieWho {
   id: string;
+  front: string;
+  /** Never holds anything. */
+  clean?: boolean;
+  setup?: Effect;
+}
+/** What he has going in the cell. Whatever is found in a cell belongs to everyone in it. */
+export interface CellieItem {
+  id: string;
+  name: string;
+  /** What gives it away, added to his front. */
+  tell: string;
+  back: string;
+  owns: number; // he owns his own on d6 >= owns (7 = never)
+  drugs: boolean;
+  code: string; // what the cell tag is written as
+  setup?: Effect;
+  cut?: Effect;
+}
+/** A failing he brings into the cell, run for him: each one can land on you. */
+export interface CellieFailing {
+  id: string;
+  name: string;
+  /** What you learn when it shows. */
+  learned: string;
+}
+/** The cellie dealt to you: an NPC built from the deck's parts. */
+export interface CellieNPC {
+  who: string;
+  /** '' = nothing going */
+  item: string;
+  failings: string[];
+  paperwork: Paperwork;
+  car: CellieCar;
+  /** The month he arrived, or you did. */
+  since: number;
+  /** He moved in on you: the paperwork is on him. */
+  movedIn: boolean;
+  /** His failings you have seen for yourself. */
+  known: string[];
+  /** The week he has to answer for his paperwork, or his car, is still running. */
+  pending?: 'paperwork' | 'car';
+  /** You charge him rent to stay: what you keep of it each month, and who takes the rest. */
+  rent?: { keep: number; to: string };
+  /** You left a man with bad paperwork on your bunk. The tier reads it as condoning him. */
+  condoned?: boolean;
+}
+/** A cellie as the rules read him: his parts put together. */
+export interface Cellie {
+  id: string; // his item, or 'clean'
+  who: string;
   name: string;
   front: string;
   back: string;
@@ -285,8 +343,10 @@ export interface Cellie {
   contraband: boolean;
   drugs: boolean;
   code?: string; // what the cell tag is written as
-  setup?: Effect;
   cut?: Effect;
+  failings: string[];
+  paperwork: Paperwork;
+  car: CellieCar;
 }
 export interface Facility {
   id: string;
@@ -501,7 +561,7 @@ export interface Court {
 }
 
 export interface Game {
-  v: 5;
+  v: 6;
   rng: number;
   phase: Phase;
   custody: Custody;
@@ -517,7 +577,7 @@ export interface Game {
   m: number;
   lastAct: string;
   char: Character | null;
-  cellieId: string;
+  cellie: CellieNPC | null;
   draft: { charges: string[]; backgrounds: string[]; outsides: string[] } | null;
   standing: number;
   /** Derived from ties: never set it directly. */

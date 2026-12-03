@@ -53,6 +53,7 @@ export const MATCH: Record<string, { phrases: string[]; cased?: boolean; notAfte
   'Plan Change Review': { phrases: ['Plan Change Review'] },
   'Earned release': { phrases: ['earned release', 'good time', 'good conduct time', 'earned release date'] },
   Infraction: { phrases: ['infraction', 'infractions', 'write-up', 'write-ups', 'written up'] },
+  'Serious infraction': { phrases: ['serious infraction', 'serious infractions', 'serious violation', 'serious violations'] },
   'Behavior Observation Entry': { phrases: ['Behavior Observation Entry'] },
   'Disciplinary hearing': { phrases: ['disciplinary hearing', 'hearing'] },
   'Category A, B, C, D': { phrases: ['Category A', 'Category B', 'Category C', 'Category D'] },

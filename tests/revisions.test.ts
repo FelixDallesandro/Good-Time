@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANYONE_MOVES, BACKGROUNDS, CELLIES, CHARGES, CODE_MOVES, COUNT, OUTSIDES, PROMPTS, YARD
+  ANYONE_MOVES, BACKGROUNDS, CELLIE_ITEMS, CELLIE_WHO, CHARGES, CODE_MOVES, COUNT, OUTSIDES, PROMPTS, YARD
 } from '../src/engine/content';
 import { YARD_DECK_SIZE } from '../src/content/yard';
 import {
@@ -54,8 +54,8 @@ describe('the card decks PDF', () => {
     expect(OUTSIDES).toHaveLength(12);
     expect(CODE_MOVES).toHaveLength(12);
     expect(ANYONE_MOVES).toHaveLength(4);
-    expect(CELLIES).toHaveLength(12);
-    expect(CELLIES.filter((c) => c.has)).toHaveLength(9); // "nine of twelve have something going"
+    expect(CELLIE_ITEMS).toHaveLength(9);
+    expect(CELLIE_WHO.length).toBeGreaterThanOrEqual(8);
     expect(COUNT.size).toBe(28);
     expect(YARD_DECK_SIZE).toBe(40);
   });
@@ -482,14 +482,14 @@ describe('discipline (WAC 137-28, DOC 460.000, DOC 460.050)', () => {
   it('leaving seg from the workers tier costs the job and the cell', () => {
     let s = hub(75, { out: 'mother' });
     s.job = true;
-    const cellie = s.cellieId;
+    const cellie = s.cellie;
     s.segUntil = s.m;
     s.segPlacements.push({ m: s.m - 1, why: 'a fight', discretionary: false });
     s = eyes(s, []);
     while (s.hearings.length) s = plead(s, 'guilty');
     s = submitLetters(chooseVisit(toMail(s), 'money'), ['x']);
     expect(s.job).toBe(false);
-    expect(s.cellieId).not.toBe(cellie);
+    expect(s.cellie).not.toEqual(cellie);
   });
   it('a strip search after a visit can find a fight nobody wrote up, unless you tell them to stay home', () => {
     const fight: Break = { ...forcedMajor, forced: false, ser: '505', dice: { ...forcedMajor.dice } }; // no dice: never caught
