@@ -19,7 +19,7 @@ export const COUNT_CARDS: Card[] = [
       { id: 'quiet', label: 'Leave him alone', text: 'No blue dice this month.', effect: { noBlue: true } },
       { id: 'hard', label: 'Make his last week harder', text: 'Gain 1 Standing for needling the man. Then 2 blue dice on everything this month.', effect: { standing: 1, blueMonth: 2 } }
     ] }),
-  count({ id: 'lockdown', officer: 'Moss', title: 'Lockdown',
+  count({ id: 'lockdown', officer: 'Varga', title: 'Lockdown',
     text: 'Nobody moves. No scenes outside your cell this month. Every scene is played in your cell, with your cellie.', effect: { lockdown: true } }),
   count({ id: 'strike', officer: 'Haskins', title: 'The Strike',
     text: 'A work stoppage is called. Every man on the unit chooses in secret: hold, or break. You will find out what the others chose when it is over.',
@@ -29,7 +29,7 @@ export const COUNT_CARDS: Card[] = [
     ] }),
   count({ id: 'class_canceled', officer: 'Reyes', title: 'Class Canceled',
     text: "A sign on the education door: class is canceled again. The instructor's contract wasn't renewed, and the textbooks are still in the mailroom. If you're in GED class, this month doesn't count toward it. The sign-up sheet stays on the wall.", effect: { log: 'The sign-up sheet stays on the wall.' } }),
-  count({ id: 'visiting_closed', officer: 'Moss', rule: 'visits', title: 'Visiting Room Closed',
+  count({ id: 'visiting_closed', officer: 'Varga', rule: 'visits', title: 'Visiting Room Closed',
     text: 'Staffing shortage. No visits this month, for anyone. The notice goes up Saturday morning, after the families are already in the parking lot.' }),
   count({ id: 'mailroom_backlog', officer: 'Okafor', rule: 'backlog', title: 'Mailroom Backlog',
     text: 'The tablets say "sent." Every message this month is delayed a month.' }),
@@ -53,8 +53,8 @@ export const COUNT_CARDS: Card[] = [
     text: 'He remembers names. Anyone who has filed a grievance this sentence rolls 2 extra blue dice this month.' }),
   count({ id: 'reyes_on_shift', officer: 'Reyes', rule: 'reyes', title: 'Reyes on Shift',
     text: 'Firm, fair, tired. The first general violation anyone commits this month is handled on site: a Behavior Observation Entry, no infraction report.' }),
-  count({ id: 'double_shift', officer: 'Moss', rule: 'double', title: 'Double Shift',
-    text: "Sixteen hours in. Moss isn't looking: -1 blue die on every roll this month (to a minimum of 0)." }),
+  count({ id: 'double_shift', officer: 'Varga', rule: 'double', title: 'Double Shift',
+    text: "Sixteen hours in. Varga isn't looking: -1 blue die on every roll this month (to a minimum of 0)." }),
   count({ id: 'property_limits', officer: 'Okafor', rule: 'property', title: 'Property Limits',
     text: 'New property matrix posted. Anything over the new limit is contraband. Anyone holding more than 10 store must give up the extra or roll 1 blue die.',
     choices: [
@@ -63,7 +63,7 @@ export const COUNT_CARDS: Card[] = [
     ] }),
   count({ id: 'price_increase', officer: 'Haskins', rule: 'price', title: 'Price Increase',
     text: 'New commissary prices. Everything costs 1 extra store this month, including messages home.' }),
-  count({ id: 'tablet_outage', officer: 'Moss', rule: 'tablet', title: 'Tablet Outage',
+  count({ id: 'tablet_outage', officer: 'Varga', rule: 'tablet', title: 'Tablet Outage',
     text: 'The kiosk is down. No messages this month, in or out. Visits still happen.' }),
   count({ id: 'validation_sweep', officer: 'Brandt', rule: 'validation', title: 'Validation Sweep',
     text: 'Gang intelligence is reviewing files. Anyone with tattoos counted in their Conspicuity rolls a d6; on 1-2 you are validated (+1 Conspicuity), member or not.' }),
@@ -73,7 +73,7 @@ export const COUNT_CARDS: Card[] = [
     text: "The chain bus is in the lot. Your cellie's name is on the list: he is moved to another facility, and a new cellie is dealt." }),
   count({ id: 'holiday_meal', officer: 'Reyes', rule: 'holiday', title: 'Holiday Meal',
     text: 'Real food, once. Everyone gains 1 store. Any Test card drawn this month adds 1 white die (portions start fights).' }),
-  count({ id: 'count_not_clear', officer: 'Moss', rule: 'clear', title: "Count Doesn't Clear",
+  count({ id: 'count_not_clear', officer: 'Varga', rule: 'clear', title: "Count Doesn't Clear",
     text: 'Recount after recount. No scene this month can leave the unit. Anyone laying low rolls 1 extra blue die for count.' })
 ];
 

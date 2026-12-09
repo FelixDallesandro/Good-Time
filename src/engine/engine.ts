@@ -1344,7 +1344,7 @@ function countAuto(s: Game, card: Card) {
       break;
     case 'double':
       s.mo.blueMonth -= 1;
-      (s.mo.why ??= []).push({ label: 'Moss on a double shift', n: -1, kind: 'blue' });
+      (s.mo.why ??= []).push({ label: 'Varga on a double shift', n: -1, kind: 'blue' });
       L(s, '-1 blue die on every roll this month.');
       break;
     case 'price':

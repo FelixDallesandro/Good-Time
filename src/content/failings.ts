@@ -5,7 +5,7 @@ export const OFFICERS: Officer[] = [
   { name: 'Pruitt', mood: 'exhausted', blurb: 'Counting his own days. Counts everything twice.' },
   { name: 'Reyes', mood: 'decent', blurb: 'Firm, fair, tired. Writes fewer infractions than he could, and everyone knows it.' },
   { name: 'Dahl', mood: 'exhausted', blurb: "New. Hasn't learned yet which rules nobody follows." },
-  { name: 'Moss', mood: 'exhausted', blurb: 'On overtime. Sixteen hours in, and not looking.' },
+  { name: 'Varga', mood: 'exhausted', blurb: 'On overtime. Sixteen hours in, and not looking.' },
   { name: 'Brandt', mood: 'cruel', blurb: 'Holds grudges. Remembers names and files them in order.' },
   { name: 'Haskins', mood: 'exhausted', blurb: 'Sergeant. Comes down the tier when something needs signing. Wants a quiet unit, and will trade a lot for one.' },
   { name: 'Kim', mood: 'decent', blurb: "Explains a rule before she writes it. Some of the tier takes that for soft. It isn't." },

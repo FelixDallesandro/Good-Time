@@ -38,7 +38,7 @@ describe('the DOC number and Routine', () => {
     const clean = withBg('b2', 1);
     const priors = withBg('b10', 1);
     const spec = { blue: 1, discretionary: true };
-    clean.mo.officer = priors.mo.officer = { name: 'Moss', mood: 'exhausted', blurb: '' };
+    clean.mo.officer = priors.mo.officer = { name: 'Varga', mood: 'exhausted', blurb: '' };
     expect(computeDice(priors, spec).blueNo - computeDice(clean, spec).blueNo).toBe(1);
     expect(computeDice(priors, { blue: 1 }).blueNo).toBe(computeDice(clean, { blue: 1 }).blueNo); // only discretionary rules
     const def = Object.keys(priors.pull)[0];

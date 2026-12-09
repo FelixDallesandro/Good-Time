@@ -49,11 +49,11 @@ describe('the dice say why they changed', () => {
     const s = start(5);
     s.mo.discBlue = 1;
     s.mo.blueMonth = -1;
-    s.mo.why = [{ label: "Dahl's first week", n: 1, kind: 'disc' }, { label: 'Moss on a double shift', n: -1, kind: 'blue' }];
+    s.mo.why = [{ label: "Dahl's first week", n: 1, kind: 'disc' }, { label: 'Varga on a double shift', n: -1, kind: 'blue' }];
     const d = computeDice(s, { blue: 2, white: 3, discretionary: true });
     const labels = d.mods.map((m) => m.label);
     expect(labels).toContain("Dahl's first week");
-    expect(labels).toContain('Moss on a double shift');
+    expect(labels).toContain('Varga on a double shift');
     // the parts add up to what is rolled
     const blueSum = d.baseBlue + d.mods.filter((m) => m.color === 'blue').reduce((a, m) => a + m.n, 0);
     expect(Math.max(0, blueSum)).toBe(d.blue);
